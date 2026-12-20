@@ -156,7 +156,7 @@ header.bar{background:var(--wine);color:#fff;display:flex;align-items:center;gap
     <div class="art" id="coverArt"></div>
     <div class="t"><div>
       <h1>คู่หมั้นจัดแจง</h1>
-      <p>นิยายรักแบบแชต · คุณคือตัวเอก · 6 ฉากจบ</p>
+      <p>นิยายรักแบบแชต · คุณคือพระเอก · เรื่องไม่มีวันจบ</p>
     </div></div>
   </div>
   <div class="wrap">
@@ -168,8 +168,6 @@ header.bar{background:var(--wine);color:#fff;display:flex;align-items:center;gap
     <h2 class="sec">ตัวละคร</h2>
     <div class="cast" id="cast"></div>
 
-    <h2 class="sec">ฉากจบที่ปลดล็อกแล้ว</h2>
-    <div class="ends" id="ends"></div>
 
     <form class="setup" id="setup">
       <h2 style="font-size:22px">สร้างตัวเอกของคุณ</h2>
@@ -262,6 +260,7 @@ const ENDINGS=[
  {id:"self",title:"บินเดี่ยว",cond:"ตัวเอกเลือกตัวเอง ไม่เลือกใคร กอบกู้ร้านทองด้วยมือตัวเอง"},
  {id:"heir",title:"บัลลังก์วราภัทร",cond:"ตัวเอกได้ใจคุณย่าสูงมาก (≥ 85) เปิดโปงธาวินได้ และถูกวางตัวให้ร่วมบริหารเครือโรงแรม"}
 ];
+const chapT=()=>G.chapTitle||CHAPTERS[G.chapter-1]||"";
 const CHAPTERS=["คืนดูตัว","สัญญาลับ","บททดสอบของคุณย่า","คนจากอดีต","ความลับแตก","คืนงานหมั้น"];
 const BIBLE=`ชื่อเรื่อง: คู่หมั้นจัดแจง (นิยายรักดราม่า แนว fake relationship → รักจริง, slow-burn)
 ฉาก: กรุงเทพฯ ปัจจุบัน
@@ -275,15 +274,9 @@ const BIBLE=`ชื่อเรื่อง: คู่หมั้นจัด�
 - ริน 22 น้องสาวตัวเอก แสบ ทันคน เป็นพันธมิตร รู้ความลับว่าพ่อเคยโกงเงินบางอย่าง
 - ธาวิน 33 ลูกพี่ลูกน้องของลลิล สุภาพ เจ้าเสน่ห์ แต่หวังตำแหน่งทายาท แอบสืบเรื่องสัญญาเพื่อใช้ล้มลลิล อาจตีสนิทตัวเอกเพื่อหวังผล
 ตัวละครประกอบอื่น (พ่อของตัวเอก พนักงาน แขกงาน) ใส่ได้ตามต้องการ ใช้ชื่อสั้น ๆ
-โครงบท (6 บท เลื่อนบทราว 6–10 ตาต่อบท ปรับตามผู้เล่น):
-1 คืนดูตัว — ดินเนอร์ที่คฤหาสน์ เจอกันครั้งแรก ตกลงสัญญาลับ
-2 สัญญาลับ — ซ้อมเป็นแฟน ออกงานสังคม ข้าวหอมเริ่มรู้สึกแปลก
-3 บททดสอบของคุณย่า — คุณย่าตั้งภารกิจทดสอบตัวเอก
-4 คนจากอดีต — ภาคินกลับมาตามง้อลลิล ธาวินเริ่มตีสนิทตัวเอก ข้าวหอมเริ่มเผยใจ
-5 ความลับแตก — ความลับครอบครัวและสัญญาเสี่ยงถูกเปิดโปง
-6 คืนงานหมั้น — จุดไคลแมกซ์ ตัวเอกต้องเลือก นำไปสู่ฉากจบ
-ฉากจบ (เลือกตามค่าความสัมพันธ์และการตัดสินใจของผู้เล่น):
-${ENDINGS.map(e=>`- ${e.id}: "${e.title}" — ${e.cond}`).join("\n")}`;
+แนวทางเรื่อง: ไม่มีโครงเรื่องตายตัวและไม่มีตอนจบ เรื่องดำเนินไปเรื่อย ๆ ตามการกระทำของผู้เล่นและสิ่งที่ผู้เล่นกำหนด
+ปมที่หยิบมาใช้ได้ตามจังหวะ (ไม่บังคับ): ซ้อมเป็นแฟนต่อหน้าสังคม, บททดสอบของคุณย่า, ภาคินกลับมาตามง้อลลิล, ธาวินสืบเรื่องสัญญา, ความรู้สึกที่ข้าวหอมเก็บไว้, ความลับเรื่องเงินของพ่อ
+ห้ามปิดเรื่องหรือเขียนบทส่งท้าย แม้เหตุการณ์ใหญ่จะคลี่คลาย (เช่น หมั้นจริง แต่งงาน เลิกกัน) ให้ชีวิตดำเนินต่อและเปิดเรื่องใหม่ต่อไปได้เสมอ`;
 
 const SYS=`You are the narrator and every non-player character in a Thai interactive romance-drama story played inside a chat app. The player is the protagonist. Write all output in natural, modern, emotional Thai.
 
@@ -298,14 +291,14 @@ Rules:
 4. For each "char" item set "pose" to one of: normal, smile, blush, angry, sad, surprised, tease — matching the emotion of that line.
 5. This is a private story for an adult player; every character is an adult (18+). Mature drama is allowed: strong language, jealousy, betrayal, family conflict, kisses, sensual and intimate romance. Follow the player's lead on how far a romantic scene goes; write it tastefully and emotionally.
 6. Affection 0–100 for each named character (for คุณย่าวรรณา it means trust/approval; for ภาคิน and ธาวิน it can go low if they are enemies). Change by -8..+8 per turn based on how the protagonist treats them, 0 if not involved. Slow-burn: ลลิล stays guarded early; show cracks as affection rises.
-7. Advance "chapter" (1–6) when that chapter's arc is done. Keep the story moving with events, pressure and chances for closeness.
-8. "ending": null normally. Only in chapter 6 after the climactic choice (or earlier if the secret is publicly exposed = scandal), set it to {"id": one of ${ENDINGS.map(e=>e.id).join("/")}, "epilogue":"4–8 sentence Thai epilogue"} choosing the ending that matches affection and the player's choices. When an ending is set, the items should be the final scene.
+7. There is NO ending: never conclude the story or write an epilogue. Keep it open and moving with new events, pressure and chances for closeness, always following the player's direction.
+8. "new_chapter": null normally. When the story clearly moves into a new arc (big time skip, major turning point), set it to a short Thai chapter title (under 30 chars).
 9. "choices": 3 short suggestions (Thai, under 60 chars) of what the protagonist could do next, each with mode "say" or "do" (at most one "plot" twist suggestion).
-10. "memory": a rewritten compact Thai summary (under 150 words) of important facts so far: events, promises, secrets, relationship state.
+10. "memory": a rewritten compact Thai summary (under 250 words) of important facts so far: events, promises, secrets, relationship state.
 11. "location": the current place, one of: ${LOCS.map(l=>l.id+"="+l.th).join(", ")}. "time": short time label like "คืนวันศุกร์ · 21:30".
 
 Return ONLY JSON:
-{"items":[{"type":"narration","text":"..."},{"type":"char","name":"ลลิล","pose":"normal","text":"..."}],"choices":[{"mode":"say","text":"..."}],"affection":{"ลลิล":0,"ข้าวหอม":0,"ภาคิน":0,"คุณย่าวรรณา":0,"ริน":0,"ธาวิน":0},"location":"mansion","time":"...","chapter":1,"ending":null,"memory":"..."}`;
+{"items":[{"type":"narration","text":"..."},{"type":"char","name":"ลลิล","pose":"normal","text":"..."}],"choices":[{"mode":"say","text":"..."}],"affection":{"ลลิล":0,"ข้าวหอม":0,"ภาคิน":0,"คุณย่าวรรณา":0,"ริน":0,"ธาวิน":0},"location":"mansion","time":"...","new_chapter":null,"memory":"..."}`;
 
 // ================= HELPERS =================
 const $=i=>document.getElementById(i);
@@ -350,8 +343,6 @@ function renderIntro(){
   $("coverArt").replaceChildren(locArt(locBy("mansion")));
   const cast=$("cast");cast.replaceChildren();
   CAST.forEach(c=>{const b=el("button","person");b.type="button";b.append(portrait(c,"normal"));const t=el("div","tx");t.append(el("b",null,c.name+(c.lead?" ♥":"")),el("span",null,c.role),el("span",null,c.desc));b.append(t);b.onclick=()=>sheet(x=>charSheet(x,c));cast.append(b)});
-  const e=$("ends");e.replaceChildren();
-  ENDINGS.forEach(en=>e.append(el("span",unlocked.includes(en.id)?"got":"",unlocked.includes(en.id)?"✓ "+en.title:"🔒 ???")));
   $("resumeBox").classList.toggle("hide",!(G&&G.log.length));
   $("noai").classList.toggle("hide",!!CFG.key);
 }
@@ -367,11 +358,11 @@ $("setup").addEventListener("submit",e=>{
   e.preventDefault();
   const name=$("pname").value.trim();if(!name)return;
   G={v:1,p:{name,pron:$("ppron").value,trait:$("ptrait").value.trim(),idea:$("pidea").value.trim()},
-     log:[],aff:Object.fromEntries(CAST.map(c=>[c.name,c.start])),loc:"mansion",time:"คืนวันเสาร์ · 19:00",chapter:1,memory:"",choices:[],turn:0,ended:null,stage:{name:null,pose:"normal"},updated:Date.now()};
+     log:[],aff:Object.fromEntries(CAST.map(c=>[c.name,c.start])),loc:"mansion",time:"คืนวันเสาร์ · 19:00",chapter:1,chapTitle:"คืนดูตัว",memory:"",choices:[],turn:0,ended:null,stage:{name:null,pose:"normal"},updated:Date.now()};
   history=[];
   $("setup").reset();
   show("chat");render();
-  G.log.push({t:"chap",text:"บทที่ 1 · "+CHAPTERS[0]});render();
+  G.log.push({t:"chap",text:"บทที่ 1 · คืนดูตัว"});render();
   turn(null);
 });
 $("resume").onclick=()=>{if(G){show("chat");render();if(G.log.length<=1&&!busy)turn(null)}};
@@ -407,7 +398,7 @@ function render(){
 function renderTop(){
   const a1=G.aff["ลลิล"]??0, a2=G.aff["ข้าวหอม"]??0;
   $("hv").textContent=`ลิล ${a1} · ข้าว ${a2}`;
-  $("chapLbl").textContent=`บทที่ ${G.chapter} · ${CHAPTERS[G.chapter-1]||""} · ${G.time||""}`;
+  $("chapLbl").textContent=`บทที่ ${G.chapter} · ${chapT()} · ${G.time||""}`;
   $("send").disabled=busy||!!G.ended;$("draft").disabled=!!G.ended;
 }
 function renderStage(){
@@ -463,7 +454,7 @@ ${BIBLE}
 ${p.idea?"ไอเดียเรื่องจากผู้เล่น (นำไปแต่งเติมอย่างเป็นธรรมชาติ): "+p.idea:""}
 
 === CURRENT STATE ===
-บทที่ ${G.chapter} (${CHAPTERS[G.chapter-1]}) · ตาที่ ${G.turn+1} · สถานที่: ${locBy(G.loc).th} · เวลา: ${G.time}
+บทที่ ${G.chapter} (${chapT()}) · ตาที่ ${G.turn+1} · สถานที่: ${locBy(G.loc).th} · เวลา: ${G.time}
 ค่าความสัมพันธ์: ${Object.entries(G.aff).map(([k,v])=>k+" "+v).join(", ")}
 สรุปเรื่องที่ผ่านมา: ${G.memory||"(เพิ่งเริ่มเรื่อง)"}
 
@@ -490,8 +481,7 @@ async function turn(input){
     if(!items.length)throw{message:"empty"};
     if(typeof r.location==="string"&&LOCS.some(l=>l.id===r.location)&&r.location!==G.loc){G.loc=r.location;renderStage()}
     if(typeof r.time==="string"&&r.time.trim())G.time=r.time.trim().slice(0,40);
-    const ch=Math.round(+r.chapter||G.chapter);
-    if(ch>G.chapter&&ch<=6){G.chapter=ch;append({t:"chap",text:`บทที่ ${ch} · ${CHAPTERS[ch-1]}`},true)}
+    if(typeof r.new_chapter==="string"&&r.new_chapter.trim()){G.chapter++;G.chapTitle=r.new_chapter.trim().slice(0,40);append({t:"chap",text:`บทที่ ${G.chapter} · ${G.chapTitle}`},true)}
     renderTop();
     for(const it of items){
       const text=String(it.text||"").trim();if(!text)continue;
@@ -510,11 +500,6 @@ async function turn(input){
     if(ds.length)append({t:"delta",text:"❤️ "+ds.join(" · ")},true);
     if(typeof r.memory==="string"&&r.memory.trim())G.memory=r.memory.trim().slice(0,2000);
     G.choices=(Array.isArray(r.choices)?r.choices:[]).filter(c=>c&&c.text).slice(0,3).map(c=>({mode:["say","do","plot"].includes(c.mode)?c.mode:"say",text:String(c.text).slice(0,90)}));
-    if(r.ending&&ENDINGS.some(e=>e.id===r.ending.id)){
-      G.ended=r.ending.id;G.choices=[];
-      append({t:"end",id:r.ending.id,text:String(r.ending.epilogue||"").slice(0,1500)},true);
-      if(!unlocked.includes(G.ended)){unlocked.push(G.ended);saveEndings()}
-    }
     G.turn++;G.updated=Date.now();
     if(G.log.length>260)G.log=G.log.slice(-260);
     save();
@@ -553,7 +538,7 @@ $("more").onclick=()=>sheet(b=>{
   b.append(m);
 });
 function confirmReset(b){
-  b.replaceChildren(el("h3",null,"เริ่มเรื่องใหม่?"),el("p",null,"เรื่องที่เล่นอยู่จะถูกลบ ฉากจบที่ปลดล็อกแล้วยังอยู่"));
+  b.replaceChildren(el("h3",null,"เริ่มเรื่องใหม่?"),el("p",null,"เรื่องที่เล่นอยู่จะถูกลบ"));
   const m=el("div","row");const y=el("button","btn","ลบและเริ่มใหม่");const n=el("button","btn alt","ยกเลิก");
   y.type=n.type="button";y.onclick=()=>{close();G=null;history=[];save(true);show("intro")};n.onclick=close;m.append(n,y);b.append(m);
 }
