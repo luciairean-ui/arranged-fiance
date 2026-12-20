@@ -253,7 +253,7 @@ header.bar{background:var(--wine);color:#fff;display:flex;align-items:center;gap
   <header class="bar">
     <button class="icon" id="back" aria-label="กลับหน้าแรก">‹</button>
     <div class="ttl"><b id="storyTtl">คู่หมั้นจัดแจง</b><small id="chapLbl">บทที่ 1</small></div>
-    <button class="heart" id="heart" aria-label="ดูความสัมพันธ์">❤️ <span id="hv">ลิล 15</span></button>
+    <button class="heart" id="heart" aria-label="ดูความสัมพันธ์">❤️</button>
     <button class="icon" id="stageBtn" aria-label="ซ่อนหรือแสดงฉาก">▾</button>
     <button class="icon" id="more" aria-label="เมนู">⋯</button>
   </header>
@@ -355,6 +355,10 @@ const ENDINGS=[
  {id:"heir",title:"บัลลังก์วราภัทร",cond:"ตัวเอกได้ใจคุณย่าสูงมาก (≥ 85) เปิดโปงเอกได้ และถูกวางตัวให้ร่วมบริหารเครือโรงแรม"}
 ];
 const chapT=()=>G.chapTitle||CHAPTERS[G.chapter-1]||"";
+const PERIODS=["เช้า","เที่ยง","เย็น","ดึก"];
+function periodOf(t){t=String(t||"");const m=t.match(/(\d{1,2})[:.]\d{2}/);if(m){const h=+m[1];return h>=5&&h<11?"เช้า":h>=11&&h<16?"เที่ยง":h>=16&&h<20?"เย็น":"ดึก"}
+  return /ดึก|คืน|ค่ำ/.test(t)?"ดึก":/เย็น/.test(t)?"เย็น":/เที่ยง|บ่าย/.test(t)?"เที่ยง":/เช้า|สาย/.test(t)?"เช้า":"เย็น"}
+const curPeriod=()=>PERIODS.includes(G.period)?G.period:periodOf(G.time);
 const ARR_CHAPTERS=["คืนดูตัว","สัญญาลับ","บททดสอบของคุณย่า","คนจากอดีต","ความลับแตก","คืนงานหมั้น"];
 const ARR_BIBLE=`ชื่อเรื่อง: คู่หมั้นจัดแจง (นิยายรักดราม่า แนว fake relationship → รักจริง, slow-burn)
 ฉาก: กรุงเทพฯ ปัจจุบัน
@@ -389,7 +393,7 @@ Rules:
 5b. ${S.romanceNote}
 6. "affection_change": the CHANGE (not the total) in each character's feeling toward the protagonist this turn. Include ONLY characters who are in the current scene and were actually affected. Usually -3..+3; up to ±6 only for a big moment. Most turns most characters get no entry. ${S.affNote} Current totals are given in CURRENT STATE for reference.
 7. Pacing: take your time. Build scenes slowly with atmosphere, small talk, tension and subtext; do not rush romance or plot. There is NO ending: never conclude the story or write an epilogue. Keep it open and moving with new events, pressure and chances for closeness, always following the player's direction.
-8. "new_chapter": null almost always. Only for a major new arc (big time skip or turning point, roughly every 20+ turns) give a NEW short Thai chapter title (under 30 chars, no "บทที่" prefix, never the current title).
+8. "days_passed": how many days passed during this turn: 0 almost always; 1 when the story moves into the next day (e.g. sleeping until morning); more only for a time skip. "period": the time of day at the END of this turn, exactly one of: เช้า, เที่ยง, เย็น, ดึก (เช้า ≈ 05–10, เที่ยง ≈ 11–15, เย็น ≈ 16–19, ดึก ≈ 20–04). Let time flow naturally with events.
 9. "choices": 3 short suggestions (Thai, under 70 chars) of what the protagonist could do next, written as plain strings in the player format (speech in "...", actions without quotes).
 10. "memory": a rewritten compact Thai summary (under 250 words) of important facts so far: events, promises, secrets, relationship state. After each secret or private event, note who knows it, e.g. (รู้: ลลิล, เมย์).
 10b. "char_notes": only for characters whose relationship or revealed info changed this turn: {"name":"updated Thai note under 50 words: what the protagonist now knows about her and where they stand"}. Otherwise {}.
@@ -399,7 +403,7 @@ Rules:
 11. "location": the current place, one of: ${S.locs.map(l=>l.id+"="+l.th).join(", ")}. "time": short time label like "คืนวันศุกร์ · 21:30".
 
 Return ONLY JSON:
-{"items":[{"type":"narration","text":"..."},{"type":"char","name":"${S.cast[0].name}","pose":"normal","text":"กอดอก เหลือบมอง \"...\""}],"choices":["ยิ้มบาง ๆ \"ขอบคุณนะ\""],"affection_change":{"${S.cast[1].name}":2},"location":"${S.startLoc}","time":"...","new_chapter":null,"memory":"...","char_notes":{},"present":["${S.cast[0].name}"],"knows":{}}`;
+{"items":[{"type":"narration","text":"..."},{"type":"char","name":"${S.cast[0].name}","pose":"normal","text":"กอดอก เหลือบมอง \"...\""}],"choices":["ยิ้มบาง ๆ \"ขอบคุณนะ\""],"affection_change":{"${S.cast[1].name}":2},"location":"${S.startLoc}","time":"...","days_passed":0,"period":"เย็น","memory":"...","char_notes":{},"present":["${S.cast[0].name}"],"knows":{}}`;
 
 
 // ================= STORIES =================
@@ -709,11 +713,11 @@ $("setup").addEventListener("submit",e=>{
   e.preventDefault();
   const name=$("pname").value.trim();if(!name)return;
   G={v:1,p:{name,pron:$("ppron").value,trait:$("ptrait").value.trim(),idea:$("pidea").value.trim()},
-     castV:2,log:[],aff:Object.fromEntries(CAST.map(c=>[c.name,c.start])),loc:S.startLoc,time:S.startTime,chapter:1,chapTitle:CHAPTERS[0],memory:"",choices:[],turn:0,ended:null,stage:{name:null,pose:"normal"},updated:Date.now()};
+     castV:2,log:[],aff:Object.fromEntries(CAST.map(c=>[c.name,c.start])),loc:S.startLoc,time:S.startTime,chapter:1,chapTitle:CHAPTERS[0],day:1,memory:"",choices:[],turn:0,ended:null,stage:{name:null,pose:"normal"},updated:Date.now()};
   history=[];
   $("setup").reset();
   show("chat");render();
-  G.log.push({t:"chap",text:"บทที่ 1 · "+CHAPTERS[0]});render();
+  G.log.push({t:"chap",text:"วันที่ 1"});render();
   turn(null);
 });
 $("resume").onclick=()=>{if(G){show("chat");render();if(G.log.length<=1&&!busy)turn(null)}};
@@ -727,7 +731,7 @@ function renderLib(){
   $("noai0").classList.toggle("hide",!!CFG.key);
   const sh=$("shelf");sh.replaceChildren();
   STORIES.forEach(st=>{const b=el("button","book");b.type="button";const a=el("div","art");const prev=S;S=st;a.append(locArt(st.locs.find(l=>l.id===st.coverLoc)||st.locs[0]));S=prev;
-    const sv=readLS(st.saveKey,null);if(sv&&sv.log&&sv.log.length)a.append(el("span","badge","เล่นค้างไว้ · บทที่ "+(sv.chapter||1)));
+    const sv=readLS(st.saveKey,null);if(sv&&sv.log&&sv.log.length)a.append(el("span","badge","เล่นค้างไว้ · วันที่ "+(sv.day||1)));
     const t=el("div","tx");t.append(el("h3",null,st.title),el("p",null,st.blurb));b.append(a,t);b.onclick=()=>{location.hash=st.id;route()};sh.append(b)});
 }
 function route(){const id=location.hash.slice(1);const st=STORIES.find(x=>x.id===id);if(st){loadStory(st);show("intro")}else show("library")}
@@ -761,17 +765,15 @@ function render(){
   renderTop();renderStage();renderChoices();scrollEnd();
 }
 function renderTop(){
-  const top=CAST.filter(c=>c.lead).map(c=>[c.nick,G.aff[c.name]??c.start]).sort((a,b)=>b[1]-a[1]).slice(0,2);
-  $("hv").textContent=top.map(([n,v])=>n+" "+v).join(" · ");
   $("storyTtl").textContent=S.title;document.title=S.title;
-  $("chapLbl").textContent=`บทที่ ${G.chapter} · ${chapT()} · ${G.time||""}`;
+  $("chapLbl").textContent=`วันที่ ${G.day||1} · ช่วง${curPeriod()}`;
   $("send").disabled=busy||!!G.ended;$("draft").disabled=!!G.ended;
 }
 function renderStage(){
   const l=locBy(G.loc);$("stLoc").replaceChildren(locArt(l));$("stLocName").textContent=l.th;
   const w=$("stWho");const c=G.stage?.name&&castBy(G.stage.name);
   if(!c){w.classList.add("hide");return}
-  w.classList.remove("hide");const sp=sprite(c,G.stage.pose);w.classList.toggle("sprite",!!sp);w.classList.remove("tall");w.replaceChildren(sp||portrait(c,G.stage.pose),el("div","nm",c.name));
+  w.classList.remove("hide");const sp=sprite(c,G.stage.pose);w.classList.toggle("sprite",!!sp);w.classList.remove("tall");const nm=el("div","nm",c.name);if(c.lead)nm.append(el("span","aff"," ❤️ "+(G.aff[c.name]??c.start)));w.replaceChildren(sp||portrait(c,G.stage.pose),nm);
 }
 function renderChoices(){
   const box=$("choices");box.replaceChildren();
@@ -821,7 +823,7 @@ ${S.bible}
 ${p.idea?"ไอเดียเรื่องจากผู้เล่น (นำไปแต่งเติมอย่างเป็นธรรมชาติ): "+p.idea:""}
 
 === CURRENT STATE ===
-บทที่ ${G.chapter} (${chapT()}) · ตาที่ ${G.turn+1} · สถานที่: ${locBy(G.loc).th} · เวลา: ${G.time}
+วันที่ ${G.day||1} ของเรื่อง · ช่วง${curPeriod()} · ตาที่ ${G.turn+1} · สถานที่: ${locBy(G.loc).th} · เวลา: ${G.time}
 ค่าความสัมพันธ์: ${Object.entries(G.aff).map(([k,v])=>k+" "+v).join(", ")}
 สรุปเรื่องที่ผ่านมา: ${G.memory||"(เพิ่งเริ่มเรื่อง)"}
 บันทึกตัวละคร: ${Object.entries(G.notes||{}).map(([k,v])=>k+": "+v).join(" | ")||"(ยังไม่มี)"}
@@ -852,7 +854,9 @@ async function turn(input){
     if(r.prologue&&r.prologue.text){const pi={t:"pro",title:String(r.prologue.title||"").slice(0,60),text:String(r.prologue.text).slice(0,12000)};append(pi,true);if(TTS.auto)speakItem(pi,null,true);await wait(600)}
     if(typeof r.location==="string"&&LOCS.some(l=>l.id===r.location)&&r.location!==G.loc){G.loc=r.location;renderStage()}
     if(typeof r.time==="string"&&r.time.trim())G.time=r.time.trim().slice(0,40);
-    if(typeof r.new_chapter==="string"){const nt=r.new_chapter.replace(/^\s*บทที่\s*\d+\s*[·:.\-]?\s*/,"").trim().slice(0,40);
+    {const dp=Math.round(+r.days_passed||0);if(dp>0&&dp<=60){G.day=(G.day||1)+dp;append({t:"chap",text:"วันที่ "+G.day},true)}
+     if(PERIODS.includes(r.period))G.period=r.period;else if(typeof r.time==="string")G.period=periodOf(r.time)}
+    if(false&&typeof r.new_chapter==="string"){const nt=r.new_chapter.replace(/^\s*บทที่\s*\d+\s*[·:.\-]?\s*/,"").trim().slice(0,40);
       if(nt&&nt!==G.chapTitle&&!CHAPTERS.includes(nt)&&G.turn-(G.chapTurn||0)>=10){G.chapter++;G.chapTitle=nt;G.chapTurn=G.turn;append({t:"chap",text:`บทที่ ${G.chapter} · ${nt}`},true)}}
     if(Array.isArray(r.present)){const who=[...new Set(r.present.map(n=>castBy(String(n))?.name).filter(Boolean))];const lt=locBy(G.loc).th;
       if(who.join()!==(G.present||[]).join()||lt!==G.presLoc){G.present=who;G.presLoc=lt;append({t:"scn",loc:lt,who})}}
@@ -874,6 +878,7 @@ async function turn(input){
       G.aff[c.name]=Math.max(0,Math.min(100,(G.aff[c.name]??0)+d));ds.push(`${c.nick} ${d>0?"+":""}${d}`);
     }
     if(r.knows&&typeof r.knows==="object"){G.knows=G.knows||{};for(const [k,v] of Object.entries(r.knows)){const c=castBy(k);if(c&&typeof v==="string"&&v.trim())G.knows[c.name]=v.trim().slice(0,500)}}
+    if(ds.length)renderStage();
     if(ds.length)append({t:"delta",text:"❤️ "+ds.join(" · ")},true);
     if(typeof r.memory==="string"&&r.memory.trim())G.memory=r.memory.trim().slice(0,2000);
     if(r.char_notes&&typeof r.char_notes==="object"){G.notes=G.notes||{};for(const [k,v] of Object.entries(r.char_notes)){const c=castBy(k);if(c&&typeof v==="string"&&v.trim())G.notes[c.name]=v.trim().slice(0,400)}}
