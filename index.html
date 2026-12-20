@@ -391,12 +391,15 @@ Rules:
 7. Pacing: take your time. Build scenes slowly with atmosphere, small talk, tension and subtext; do not rush romance or plot. There is NO ending: never conclude the story or write an epilogue. Keep it open and moving with new events, pressure and chances for closeness, always following the player's direction.
 8. "new_chapter": null almost always. Only for a major new arc (big time skip or turning point, roughly every 20+ turns) give a NEW short Thai chapter title (under 30 chars, no "บทที่" prefix, never the current title).
 9. "choices": 3 short suggestions (Thai, under 70 chars) of what the protagonist could do next, written as plain strings in the player format (speech in "...", actions without quotes).
-10. "memory": a rewritten compact Thai summary (under 250 words) of important facts so far: events, promises, secrets, relationship state.
+10. "memory": a rewritten compact Thai summary (under 250 words) of important facts so far: events, promises, secrets, relationship state. After each secret or private event, note who knows it, e.g. (รู้: ลลิล, เมย์).
 10b. "char_notes": only for characters whose relationship or revealed info changed this turn: {"name":"updated Thai note under 50 words: what the protagonist now knows about her and where they stand"}. Otherwise {}.
+12. KNOWLEDGE (very important): every character knows ONLY what they personally witnessed (were in the scene), overheard, were told on-screen by someone, or what is public/common knowledge. Private talks, secrets, kisses and intimate moments stay with the people who were there. A character who was not present must NOT mention, hint at, react to or "sense" it, and must not act on it. Information spreads only if the story shows it spreading (someone tells, a photo leaks, someone overhears, gossip); if that happens, make it explicit in a narration or dialogue. Use the [ฉาก …] markers in RECENT CHAT and the KNOWS list to check who knows what before writing each character's line. When a character is lying or hiding something, they keep hiding it.
+13. "present": array of the names of story characters physically in the scene at the END of this turn (people who can see/hear what happens). Characters on a phone/video call count as present only for what they can hear.
+14. "knows": only for characters who LEARNED something new and important this turn (secrets, intimate events, plans, feelings): {"name":"rewritten compact Thai list (under 60 words) of everything important this character knows about the protagonist and other characters' secrets"}. Otherwise {}.
 11. "location": the current place, one of: ${S.locs.map(l=>l.id+"="+l.th).join(", ")}. "time": short time label like "คืนวันศุกร์ · 21:30".
 
 Return ONLY JSON:
-{"items":[{"type":"narration","text":"..."},{"type":"char","name":"${S.cast[0].name}","pose":"normal","text":"กอดอก เหลือบมอง \"...\""}],"choices":["ยิ้มบาง ๆ \"ขอบคุณนะ\""],"affection_change":{"${S.cast[1].name}":2},"location":"${S.startLoc}","time":"...","new_chapter":null,"memory":"...","char_notes":{}}`;
+{"items":[{"type":"narration","text":"..."},{"type":"char","name":"${S.cast[0].name}","pose":"normal","text":"กอดอก เหลือบมอง \"...\""}],"choices":["ยิ้มบาง ๆ \"ขอบคุณนะ\""],"affection_change":{"${S.cast[1].name}":2},"location":"${S.startLoc}","time":"...","new_chapter":null,"memory":"...","char_notes":{},"present":["${S.cast[0].name}"],"knows":{}}`;
 
 
 // ================= STORIES =================
@@ -739,6 +742,7 @@ function itemNode(it){
   if(it.t==="say")return el("div","me",it.text);
   if(it.t==="do")return el("div","me act",it.text);
   if(it.t==="delta")return el("div","delta",it.text);
+  if(it.t==="scn"){const n=el("i");n.hidden=true;return n}
   if(it.t==="end")return endingNode(it);
   if(it.t==="pro"){const d=el("div","pro");d.append(el("small",null,"บทนำ"),el("h3",null,it.title||"ก่อนคืนดูตัว"));String(it.text).split(/\n\s*\n|\n/).filter(x=>x.trim()).forEach(x=>d.append(el("p",null,x.trim())));if(canSpeak)d.append(spkButton(it,"🔊 ฟังบทนำ"));return d}
   if(it.t==="char"){
@@ -796,6 +800,7 @@ function transcript(){
   return G.log.filter(x=>!["delta","end"].includes(x.t)).slice(-28).map(x=>{
     if(x.t==="nar")return "[บรรยาย] "+x.text;
     if(x.t==="chap")return "--- "+x.text+" ---";
+    if(x.t==="scn")return "[ฉาก: "+x.loc+" · คนในฉาก: "+(x.who.join(", ")||"ตัวเอกคนเดียว")+"]";
     if(x.t==="char")return x.name+": "+x.text;
     if(x.t==="me")return G.p.name+": "+x.text;
     if(x.t==="say")return G.p.name+" (พูด): "+x.text;
@@ -820,6 +825,8 @@ ${p.idea?"ไอเดียเรื่องจากผู้เล่น (�
 ค่าความสัมพันธ์: ${Object.entries(G.aff).map(([k,v])=>k+" "+v).join(", ")}
 สรุปเรื่องที่ผ่านมา: ${G.memory||"(เพิ่งเริ่มเรื่อง)"}
 บันทึกตัวละคร: ${Object.entries(G.notes||{}).map(([k,v])=>k+": "+v).join(" | ")||"(ยังไม่มี)"}
+คนที่อยู่ในฉากตอนนี้: ${(G.present||[]).join(", ")||"(ไม่ระบุ)"}
+KNOWS (สิ่งที่แต่ละคนรู้ คนที่ไม่อยู่ในรายการรู้แค่เรื่องทั่วไป): ${Object.entries(G.knows||{}).map(([k,v])=>k+": "+v).join(" | ")||"(ยังไม่มี)"}
 
 === RECENT CHAT ===
 ${transcript()||"(ว่าง)"}
@@ -847,6 +854,8 @@ async function turn(input){
     if(typeof r.time==="string"&&r.time.trim())G.time=r.time.trim().slice(0,40);
     if(typeof r.new_chapter==="string"){const nt=r.new_chapter.replace(/^\s*บทที่\s*\d+\s*[·:.\-]?\s*/,"").trim().slice(0,40);
       if(nt&&nt!==G.chapTitle&&!CHAPTERS.includes(nt)&&G.turn-(G.chapTurn||0)>=10){G.chapter++;G.chapTitle=nt;G.chapTurn=G.turn;append({t:"chap",text:`บทที่ ${G.chapter} · ${nt}`},true)}}
+    if(Array.isArray(r.present)){const who=[...new Set(r.present.map(n=>castBy(String(n))?.name).filter(Boolean))];const lt=locBy(G.loc).th;
+      if(who.join()!==(G.present||[]).join()||lt!==G.presLoc){G.present=who;G.presLoc=lt;append({t:"scn",loc:lt,who})}}
     renderTop();
     for(const it of items){
       const text=String(it.text||"").trim();if(!text)continue;
@@ -864,6 +873,7 @@ async function turn(input){
       const c=castBy(k);if(!c)continue;const raw=Math.round(+v||0);if(!raw||Math.abs(raw)>10)continue;const d=Math.max(-6,Math.min(6,raw));
       G.aff[c.name]=Math.max(0,Math.min(100,(G.aff[c.name]??0)+d));ds.push(`${c.nick} ${d>0?"+":""}${d}`);
     }
+    if(r.knows&&typeof r.knows==="object"){G.knows=G.knows||{};for(const [k,v] of Object.entries(r.knows)){const c=castBy(k);if(c&&typeof v==="string"&&v.trim())G.knows[c.name]=v.trim().slice(0,500)}}
     if(ds.length)append({t:"delta",text:"❤️ "+ds.join(" · ")},true);
     if(typeof r.memory==="string"&&r.memory.trim())G.memory=r.memory.trim().slice(0,2000);
     if(r.char_notes&&typeof r.char_notes==="object"){G.notes=G.notes||{};for(const [k,v] of Object.entries(r.char_notes)){const c=castBy(k);if(c&&typeof v==="string"&&v.trim())G.notes[c.name]=v.trim().slice(0,400)}}
