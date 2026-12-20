@@ -58,6 +58,22 @@ textarea{resize:vertical;min-height:84px}
 .note{font-size:13px;color:var(--mute);margin:12px 0 0}
 .warn{background:var(--blush);border-radius:14px;padding:12px 14px;margin:0 0 14px;font-size:15px}
 
+/* library */
+.lib-top{background:var(--wine);color:#fff;padding:28px 20px 30px;padding-top:max(28px,env(safe-area-inset-top))}
+.lib-top>div{max-width:760px;margin:0 auto}
+.lib-top h1{font-size:clamp(34px,9vw,50px);color:#fff}
+.lib-top p{margin:8px 0 0;color:#f3c9cf}
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+.book{background:var(--card);border-radius:20px;overflow:hidden;text-align:start;padding:0;display:flex;flex-direction:column}
+.book .art{aspect-ratio:16/9;position:relative}
+.book .art>*{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.book .art .badge{position:absolute;inset:auto auto 10px 10px;width:auto;height:auto;background:var(--red);color:#fff;font-size:12px;font-weight:600;border-radius:999px;padding:3px 10px}
+.book .tx{padding:12px 14px 16px}
+.book h3{font-size:22px}
+.book p{margin:6px 0 0;color:var(--mute);font-size:14px}
+.book.soon{opacity:.6;cursor:default}
+.book.soon .art{background:repeating-linear-gradient(45deg,var(--blush),var(--blush) 12px,var(--bg) 12px,var(--bg) 24px)}
+.cover .home{position:absolute;left:10px;top:max(10px,env(safe-area-inset-top));z-index:2;background:rgba(0,0,0,.45);color:#fff;border-radius:999px;min-height:40px;padding:0 14px;font-size:15px}
 /* placeholder portrait */
 .ph{position:relative;background:var(--c,#555);overflow:hidden}
 .ph img{width:100%;height:100%;object-fit:cover;object-position:50% 20%}
@@ -156,36 +172,46 @@ header.bar{background:var(--wine);color:#fff;display:flex;align-items:center;gap
 </head>
 <body>
 
-<section id="intro">
+<section id="library">
+  <div class="lib-top"><div><h1>นิยายแชต</h1><p>เลือกเรื่องแล้วเป็นตัวเอกในเรื่องนั้น · AI เล่าเรื่องและสวมบทตัวละครทุกตัว</p></div></div>
+  <div class="wrap">
+    <div id="noai0" class="warn hide">ยังไม่ได้ใส่ Gemini API key · <button type="button" id="openSet0" style="color:var(--red);font-weight:600;text-decoration:underline;min-height:32px">ตั้งค่าเลย</button></div>
+    <div class="shelf" id="shelf"></div>
+    <div class="row" style="margin-top:18px"><button class="btn alt" id="openSetL" type="button">⚙️ ตั้งค่า AI</button></div>
+  </div>
+</section>
+
+<section id="intro" class="hide">
   <div class="cover">
+    <button class="home" id="toLib" type="button">‹ ทุกเรื่อง</button>
     <div class="art" id="coverArt"></div>
     <div class="t"><div>
-      <h1>คู่หมั้นจัดแจง</h1>
-      <p>นิยายรักแบบแชต · คุณคือพระเอก · จีบได้ 6 สาว · เรื่องไม่มีวันจบ</p>
+      <h1 id="sTitle"></h1>
+      <p id="sTag"></p>
     </div></div>
   </div>
   <div class="wrap">
     <div id="noai" class="warn hide">ยังไม่ได้ใส่ Gemini API key · <button type="button" id="openSet2" style="color:var(--red);font-weight:600;text-decoration:underline;min-height:32px">ตั้งค่าเลย</button></div>
-    <p class="syn">ธุรกิจร้านทองเก่าแก่ของครอบครัวคุณในเยาวราชกำลังจะล้ม ทางรอดเดียวคือการแต่งงานกับ <b>ลลิล วราภัทร</b> ทายาทสาวเครือโรงแรมหรูที่คุณไม่เคยเจอหน้า เธอเองก็ไม่อยากแต่ง คืนดูตัวทั้งคู่จึงตกลงทำ <b>สัญญาลับ</b> แสดงเป็นคู่รักให้ครอบครัวเห็นหกเดือน แล้วค่อยถอนหมั้น ง่าย ๆ แค่นั้น ถ้าหัวใจไม่เผลอเสียก่อน</p>
+    <p class="syn" id="sSyn"></p>
 
-    <div id="resumeBox" class="hide"><button class="btn" id="resume" type="button" style="width:100%">เล่นต่อจากที่ค้างไว้</button></div>
+    <div id="resumeBox" class="hide row"><button class="btn" id="resume" type="button">เล่นต่อจากที่ค้างไว้</button><button class="btn alt" id="restart" type="button">เริ่มเรื่องใหม่</button></div>
 
     <h2 class="sec">ตัวละคร</h2>
     <div class="cast" id="cast"></div>
 
 
-    <form class="setup" id="setup">
+    <form class="setup" id="setup" style="scroll-margin-top:16px">
       <h2 style="font-size:22px">สร้างตัวเอกของคุณ</h2>
       <div class="row">
-        <label>ชื่อตัวเอก<input type="text" id="pname" maxlength="30" placeholder="เช่น ภูผา" required></label>
-        <label>แทนตัวเองว่า<select id="ppron"><option>ผม</option><option>ฉัน</option><option>เรา</option></select></label>
+        <label>ชื่อตัวเอก<input type="text" id="pname" maxlength="30" placeholder="" required></label>
+        <label>แทนตัวเองว่า<select id="ppron"><option>ผม</option><option>ฉัน</option><option>เรา</option><option>กู</option></select></label>
       </div>
-      <label>นิสัยของตัวเอก <small>(ไม่บังคับ)</small><input type="text" id="ptrait" maxlength="80" placeholder="เช่น ปากแข็ง หัวการค้า ไม่ยอมใคร"></label>
+      <label>นิสัยของตัวเอก <small>(ไม่บังคับ)</small><input type="text" id="ptrait" maxlength="80" placeholder=""></label>
       <label>ไอเดียของคุณที่อยากใส่ในเรื่อง <small>AI จะนำไปแต่งเติม (ไม่บังคับ)</small>
-        <textarea id="pidea" maxlength="600" placeholder="เช่น ผมกับลิลเคยเจอกันตอนเด็กที่งานวัด / ข้าวหอมแอบเก็บแหวนให้ผมไว้วงหนึ่ง"></textarea></label>
+        <textarea id="pidea" maxlength="600" placeholder=""></textarea></label>
       <button class="btn" type="submit">เริ่มเรื่อง</button>
     </form>
-    <p class="note">เนื้อเรื่องแต่งสดโดย Gemini ตามสิ่งที่คุณพิมพ์ เรื่องและรูปเก็บไว้ในเบราว์เซอร์เครื่องนี้เท่านั้น ตัวละคร ครอบครัว และธุรกิจในเรื่องเป็นเรื่องสมมติ</p>
+    <p class="note">เนื้อเรื่องแต่งสดโดย Gemini ตามสิ่งที่คุณพิมพ์ เรื่องและรูปเก็บไว้ในเบราว์เซอร์เครื่องนี้เท่านั้น ตัวละครและเหตุการณ์ในเรื่องเป็นเรื่องสมมติ</p>
     <div class="row" style="margin-top:18px"><button class="btn alt" id="openSet" type="button">⚙️ ตั้งค่า AI</button><button class="btn alt" id="openMgr" type="button">🖼 รูปตัวละคร/สถานที่</button></div>
   </div>
 </section>
@@ -229,7 +255,7 @@ const POSES=[
  {id:"surprised",th:"ตกใจ",en:"surprised, eyes wide, lips parted, slight step back"},
  {id:"tease",th:"ยั่ว/ขี้เล่น",en:"playful teasing smirk, leaning slightly toward camera, one eyebrow raised"}
 ];
-const CAST=[
+const ARR_CAST=[
  {id:"lil",name:"ลลิล",nick:"ลิล",role:"คู่หมั้น · ทายาทโรงแรมวราภัทร · 27",desc:"สวย เย็นชา ปากร้าย มาตรฐานสูง ไม่เชื่อในความรัก แต่ใจดีกว่าที่แสดง",color:"#1f2a3d",lead:true,start:15,
   look:"beautiful elegant Thai-Chinese woman age 27, sleek straight black hair to mid-back, sharp cool eyes, subtle makeup with nude lips, tailored white blazer dress, diamond stud earrings, slim gold watch"},
  {id:"kao",name:"ข้าวหอม",nick:"ข้าว",role:"เพื่อนสมัยเด็ก · เจ้าของบาร์ Ember · 26",desc:"ร่าเริง อบอุ่น ขี้แกล้ง รู้จักคุณดีที่สุด และแอบรักคุณมานาน",color:"#7a3b1f",lead:true,start:55,
@@ -251,7 +277,7 @@ const CAST=[
  {id:"may",name:"เมย์",nick:"เมย์",role:"หัวหน้าบอดี้การ์ดของคุณย่า · 31",desc:"เท่ เย็นชา ห้าวหาญ ฝีมือต่อสู้ดี ปากแข็งแต่ซื่อสัตย์สุดใจ",color:"#2b2b2b",lead:true,start:15,
   look:"striking athletic Thai woman age 31, sharp pixie-cut black hair, intense eyes, small scar on eyebrow, black tailored pantsuit with open collar, earpiece, leather gloves"},
 ];
-const LOCS=[
+const ARR_LOCS=[
  {id:"mansion",th:"คฤหาสน์วราภัทร",en:"grand Thai-Chinese mansion hall, dark teak wood, red lanterns, round moon-gate window, antique porcelain, warm evening light",c1:"#5a1a14",c2:"#c08a3e"},
  {id:"ballroom",th:"ห้องจัดเลี้ยงโรงแรม",en:"luxury hotel ballroom, crystal chandeliers, gold and cream decor, round tables with white flowers, elegant party lighting",c1:"#3a2a12",c2:"#e8c56a"},
  {id:"bar",th:"บาร์ Ember ย่านอารีย์",en:"cozy dim speakeasy bar in Bangkok, warm amber lights, wooden counter, shelves of bottles, small neon sign reading Ember",c1:"#1a0f0a",c2:"#d9772b"},
@@ -272,8 +298,8 @@ const ENDINGS=[
  {id:"heir",title:"บัลลังก์วราภัทร",cond:"ตัวเอกได้ใจคุณย่าสูงมาก (≥ 85) เปิดโปงธาวินได้ และถูกวางตัวให้ร่วมบริหารเครือโรงแรม"}
 ];
 const chapT=()=>G.chapTitle||CHAPTERS[G.chapter-1]||"";
-const CHAPTERS=["คืนดูตัว","สัญญาลับ","บททดสอบของคุณย่า","คนจากอดีต","ความลับแตก","คืนงานหมั้น"];
-const BIBLE=`ชื่อเรื่อง: คู่หมั้นจัดแจง (นิยายรักดราม่า แนว fake relationship → รักจริง, slow-burn)
+const ARR_CHAPTERS=["คืนดูตัว","สัญญาลับ","บททดสอบของคุณย่า","คนจากอดีต","ความลับแตก","คืนงานหมั้น"];
+const ARR_BIBLE=`ชื่อเรื่อง: คู่หมั้นจัดแจง (นิยายรักดราม่า แนว fake relationship → รักจริง, slow-burn)
 ฉาก: กรุงเทพฯ ปัจจุบัน
 ปมเปิด: ร้านทองเก่าแก่ของครอบครัวตัวเอกในเยาวราชติดหนี้หนักจนใกล้ล้ม พ่อของตัวเอกตกลงกับคุณย่าวรรณาให้ตัวเอก (ลูกชายคนโต) หมั้นกับลลิล หลานสาวคนเดียวของคุณย่า แลกกับเงินช่วยเหลือ (คุณย่ามีเหตุผลลับ: เคยติดหนี้บุญคุณปู่ของตัวเอก) ลลิลไม่อยากแต่งเพราะถูกบังคับเช่นกัน คืนดูตัวทั้งคู่จึงตกลง "สัญญาลับ" แสดงเป็นคู่รักหกเดือนแล้วถอนหมั้น กติกา: ห้ามยุ่งเรื่องส่วนตัว ห้ามหึง ห้ามตกหลุมรัก
 ตัวเอก: ผู้ชาย (พระเอก) ผู้เล่นเป็นคนบังคับ
@@ -294,7 +320,7 @@ const BIBLE=`ชื่อเรื่อง: คู่หมั้นจัด�
 ปมที่หยิบมาใช้ได้ตามจังหวะ (ไม่บังคับ): ซ้อมเป็นแฟนต่อหน้าสังคม, บททดสอบของคุณย่า, ภาคินกลับมาตามง้อลลิล, ธาวินสืบเรื่องสัญญา, ความรู้สึกที่ข้าวหอมเก็บไว้, ความลับเรื่องเงินของพ่อ
 ห้ามปิดเรื่องหรือเขียนบทส่งท้าย แม้เหตุการณ์ใหญ่จะคลี่คลาย (เช่น หมั้นจริง แต่งงาน เลิกกัน) ให้ชีวิตดำเนินต่อและเปิดเรื่องใหม่ต่อไปได้เสมอ`;
 
-const SYS=`You are the narrator and every non-player character in a Thai interactive romance-drama story played inside a chat app. The player is the protagonist. Write all output in natural, modern, emotional Thai.
+const sysFor=S=>`You are the narrator and every non-player character in a Thai interactive romance-drama story played inside a chat app. The player is the protagonist. Write all output in natural, modern, emotional Thai.
 
 Rules:
 1. NEVER write the protagonist's dialogue, actions, thoughts or decisions beyond what the player wrote. React to them, and stop at a moment that invites the player to respond.
@@ -303,16 +329,36 @@ Rules:
 3. Reply with 2–7 chat items. "narration" = 1–3 short sentences of scene and atmosphere (present tense, refer to protagonist by name or "คุณ"). "char" = one message from a character written in the SAME format as the player: her action/expression in plain text WITHOUT quotes, and her spoken words INSIDE double quotes, e.g.  ยืนพิงเคาน์เตอร์ ยิ้มมุมปาก "ลองชิมดูสิ สูตรนี้ฉันคิดเพื่อคุณ"  Several characters can be in a scene. Mostly dialogue.
 4. For each "char" item set "pose" to one of: normal, smile, blush, angry, sad, surprised, tease — matching the emotion of that line.
 5. This is a private story for a verified adult player (20+); every character is an adult (20+). Write uncensored: do NOT censor, mask or soften words (no ***, no bleeps, no euphemism-only dialogue). Characters may swear, use crude slang, flirt boldly and talk dirty when it fits them. Mature drama is fully allowed: jealousy, betrayal, family conflict, kisses, sensual and intimate scenes. Follow the player's lead on how far a scene goes and describe it vividly in natural Thai.
-5b. The protagonist may romance several women at the same time. Let each woman react true to her personality: jealousy, rivalry, secret affairs, competing for him, or accepting it. Never force him to choose; consequences come from the story, not from rules.
-6. "affection_change": the CHANGE (not the total) in each character's feeling toward the protagonist this turn. Include ONLY characters who are in the current scene and were actually affected. Usually -3..+3; up to ±6 only for a big moment. Most turns most characters get no entry. (คุณย่าวรรณา = trust/approval; ภาคิน and ธาวิน can go negative if hostile.) Slow-burn: ลลิล stays guarded early; show cracks as affection rises. Current totals are given in CURRENT STATE for reference.
+5b. ${S.romanceNote}
+6. "affection_change": the CHANGE (not the total) in each character's feeling toward the protagonist this turn. Include ONLY characters who are in the current scene and were actually affected. Usually -3..+3; up to ±6 only for a big moment. Most turns most characters get no entry. ${S.affNote} Current totals are given in CURRENT STATE for reference.
 7. Pacing: take your time. Build scenes slowly with atmosphere, small talk, tension and subtext; do not rush romance or plot. There is NO ending: never conclude the story or write an epilogue. Keep it open and moving with new events, pressure and chances for closeness, always following the player's direction.
 8. "new_chapter": null almost always. Only for a major new arc (big time skip or turning point, roughly every 20+ turns) give a NEW short Thai chapter title (under 30 chars, no "บทที่" prefix, never the current title).
 9. "choices": 3 short suggestions (Thai, under 70 chars) of what the protagonist could do next, written as plain strings in the player format (speech in "...", actions without quotes).
 10. "memory": a rewritten compact Thai summary (under 250 words) of important facts so far: events, promises, secrets, relationship state.
-11. "location": the current place, one of: ${LOCS.map(l=>l.id+"="+l.th).join(", ")}. "time": short time label like "คืนวันศุกร์ · 21:30".
+11. "location": the current place, one of: ${S.locs.map(l=>l.id+"="+l.th).join(", ")}. "time": short time label like "คืนวันศุกร์ · 21:30".
 
 Return ONLY JSON:
-{"items":[{"type":"narration","text":"..."},{"type":"char","name":"ลลิล","pose":"normal","text":"กอดอก เหลือบมอง \"...\""}],"choices":["ยิ้มบาง ๆ \"ขอบคุณนะ\""],"affection_change":{"ข้าวหอม":2},"location":"mansion","time":"...","new_chapter":null,"memory":"..."}`;
+{"items":[{"type":"narration","text":"..."},{"type":"char","name":"${S.cast[0].name}","pose":"normal","text":"กอดอก เหลือบมอง \"...\""}],"choices":["ยิ้มบาง ๆ \"ขอบคุณนะ\""],"affection_change":{"${S.cast[1].name}":2},"location":"${S.startLoc}","time":"...","new_chapter":null,"memory":"..."}`;
+
+
+// ================= STORIES =================
+const STORIES=[
+ {id:"arranged",title:"คู่หมั้นจัดแจง",tag:"นิยายรักดราม่า · คุณคือพระเอก · จีบได้ 6 สาว · เรื่องไม่มีวันจบ",
+  blurb:"ครอบครัวจับคุณหมั้นกับทายาทสาวเย็นชา ทั้งคู่ทำสัญญาแสดงเป็นคู่รักหกเดือน ถ้าหัวใจไม่เผลอเสียก่อน",
+  syn:["ธุรกิจร้านทองเก่าแก่ของครอบครัวคุณในเยาวราชกำลังจะล้ม ทางรอดเดียวคือการแต่งงานกับ ",["ลลิล วราภัทร"]," ทายาทสาวเครือโรงแรมหรูที่คุณไม่เคยเจอหน้า เธอเองก็ไม่อยากแต่ง คืนดูตัวทั้งคู่จึงตกลงทำ ",["สัญญาลับ"]," แสดงเป็นคู่รักให้ครอบครัวเห็นหกเดือน แล้วค่อยถอนหมั้น ง่าย ๆ แค่นั้น ถ้าหัวใจไม่เผลอเสียก่อน"],
+  cast:ARR_CAST,locs:ARR_LOCS,bible:ARR_BIBLE,chapters:ARR_CHAPTERS,coverLoc:"mansion",startLoc:"mansion",startTime:"คืนวันเสาร์ · 19:00",
+  hero:"เพศชาย (พระเอก)",namePh:"เช่น ภูผา",traitPh:"เช่น ปากแข็ง หัวการค้า ไม่ยอมใคร",ideaPh:"เช่น ผมกับลิลเคยเจอกันตอนเด็กที่งานวัด / ข้าวหอมแอบเก็บแหวนให้ผมไว้วงหนึ่ง",
+  affNote:"(คุณย่าวรรณา = trust/approval; ภาคิน and ธาวิน can go negative if hostile.) Slow-burn: ลลิล stays guarded early; show cracks as affection rises.",
+  romanceNote:"The protagonist may romance several women at the same time. Let each woman react true to her personality: jealousy, rivalry, secret affairs, competing for him, or accepting it. Never force him to choose; consequences come from the story, not from rules.",
+  opening:"(START) Begin the story. First write a LONG Thai prologue in the JSON field \"prologue\": {\"title\":\"short Thai title\",\"text\":\"...\"} of about 700–1000 Thai words in 8–14 paragraphs separated by blank lines, told in second person (คุณ) and rich in detail: the protagonist's childhood above the old gold shop in Yaowarat, his late grandfather, his father's pride and the debt that is crushing the family, his sister ริน, his childhood friend ข้าวหอม and their years together, rumours about the cold heiress ลลิล วราภัทร and the formidable คุณย่าวรรณา, the day his father tells him about the arranged engagement, his feelings, the days leading up to it, and the drive to the Varaphat mansion on the night of the meeting. Weave in the player's own ideas and traits. Then in items write the opening scene: the family dinner at the mansion with คุณย่าวรรณา and his father, then the adults leave him alone with ลลิล on the balcony; ลลิล speaks first, coldly; end at the moment she waits for his answer. Use 6–10 items for this opening scene.",
+  saveKey:"arranged-save-v2",imgPrefix:""}
+];
+let S=STORIES[0],CAST=S.cast,LOCS=S.locs,CHAPTERS=S.chapters,LS=S.saveKey;
+function loadStory(st){S=st;CAST=st.cast;LOCS=st.locs;CHAPTERS=st.chapters;LS=st.saveKey;G=readLS(LS,null);history=[];
+  $("pname").placeholder=st.namePh;$("ptrait").placeholder=st.traitPh;$("pidea").placeholder=st.ideaPh;
+  $("sTitle").textContent=st.title;$("sTag").textContent=st.tag;
+  const syn=$("sSyn");syn.replaceChildren(...st.syn.map(x=>Array.isArray(x)?el("b",null,x[0]):document.createTextNode(x)));
+  document.title=st.title;}
 
 // ================= HELPERS =================
 const $=i=>document.getElementById(i);
@@ -322,7 +368,7 @@ const locBy=id=>LOCS.find(l=>l.id===id)||LOCS[0];
 const poseBy=id=>POSES.find(p=>p.id===id)||POSES[0];
 const PH='เช่น ยื่นแก้วให้เธอ "ดื่มก่อนสิ"';
 function rich(text){const f=document.createDocumentFragment();String(text).split(/("[^"]*"|“[^”]*”)/).forEach(p=>{if(!p)return;const q=/^["“]/.test(p);f.append(el("span",q?"q":"a",p))});return f}
-const LS="arranged-save-v2", LS_END="arranged-endings-v1", LS_IMG="arranged-images-v1";
+const LS_END="arranged-endings-v1";
 
 let G=null, mode="say", busy=false, ui={view:"intro"}, history=[];
 const CFG_KEY="gemini-cfg-v1";
@@ -331,7 +377,7 @@ let IMG={};          // key -> object URL   (char:lil:smile / loc:bar)
 let unlocked=[];
 
 function imgUrl(key){return IMG[key]||null}
-function charImgKey(c,pose){const k="char:"+c.id+":"+pose;return IMG[k]?k:("char:"+c.id+":normal")}
+function charImgKey(c,pose){const k=S.imgPrefix+"char:"+c.id+":"+pose;return IMG[k]?k:(S.imgPrefix+"char:"+c.id+":normal")}
 
 // placeholder: silhouette portrait
 function silhouette(color,label){
@@ -346,7 +392,7 @@ function portrait(c,pose,showTag){
   return silhouette(c.color,showTag?poseBy(pose).th:null);
 }
 function locArt(l){
-  const url=imgUrl("loc:"+l.id);
+  const url=imgUrl(S.imgPrefix+"loc:"+l.id);
   if(url){const i=new Image();i.src=url;i.alt=l.th;return i}
   const w=document.createElement("div");w.style.cssText="width:100%;height:100%";
   w.innerHTML=`<svg viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="lg${l.id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${l.c1}"/><stop offset="1" stop-color="${l.c2}"/></linearGradient></defs><rect width="400" height="240" fill="url(#lg${l.id})"/><g fill="#fff" opacity=".08"><circle cx="70" cy="60" r="40"/><circle cx="330" cy="40" r="26"/><circle cx="250" cy="190" r="60"/></g></svg>`;
@@ -355,10 +401,10 @@ function locArt(l){
 
 // ================= INTRO =================
 function renderIntro(){
-  $("coverArt").replaceChildren(locArt(locBy("mansion")));
+  $("coverArt").replaceChildren(locArt(locBy(S.coverLoc)));
   const cast=$("cast");cast.replaceChildren();
   CAST.forEach(c=>{const b=el("button","person");b.type="button";b.append(portrait(c,"normal"));const t=el("div","tx");t.append(el("b",null,c.name+(c.lead?" ♥":"")),el("span",null,c.role),el("span",null,c.desc));b.append(t);b.onclick=()=>sheet(x=>charSheet(x,c));cast.append(b)});
-  $("resumeBox").classList.toggle("hide",!(G&&G.log.length));
+  const has=!!(G&&G.log.length);$("resumeBox").classList.toggle("hide",!has);$("setup").classList.toggle("hide",has);
   $("noai").classList.toggle("hide",!!CFG.key);
 }
 function charSheet(b,c){
@@ -373,18 +419,30 @@ $("setup").addEventListener("submit",e=>{
   e.preventDefault();
   const name=$("pname").value.trim();if(!name)return;
   G={v:1,p:{name,pron:$("ppron").value,trait:$("ptrait").value.trim(),idea:$("pidea").value.trim()},
-     log:[],aff:Object.fromEntries(CAST.map(c=>[c.name,c.start])),loc:"mansion",time:"คืนวันเสาร์ · 19:00",chapter:1,chapTitle:"คืนดูตัว",memory:"",choices:[],turn:0,ended:null,stage:{name:null,pose:"normal"},updated:Date.now()};
+     log:[],aff:Object.fromEntries(CAST.map(c=>[c.name,c.start])),loc:S.startLoc,time:S.startTime,chapter:1,chapTitle:CHAPTERS[0],memory:"",choices:[],turn:0,ended:null,stage:{name:null,pose:"normal"},updated:Date.now()};
   history=[];
   $("setup").reset();
   show("chat");render();
-  G.log.push({t:"chap",text:"บทที่ 1 · คืนดูตัว"});render();
+  G.log.push({t:"chap",text:"บทที่ 1 · "+CHAPTERS[0]});render();
   turn(null);
 });
 $("resume").onclick=()=>{if(G){show("chat");render();if(G.log.length<=1&&!busy)turn(null)}};
 $("back").onclick=()=>show("intro");
+$("restart").onclick=()=>sheet(b=>confirmReset(b));
+$("toLib").onclick=()=>{location.hash="";route()};
 $("stageBtn").onclick=()=>{const s=$("stage");s.classList.toggle("min");$("stageBtn").textContent=s.classList.contains("min")?"▴":"▾"};
 
-function show(v){ui.view=v;$("intro").classList.toggle("hide",v!=="intro");$("chat").classList.toggle("hide",v!=="chat");if(v==="intro")renderIntro();else scrollEnd();snap()}
+function show(v){ui.view=v;$("library").classList.toggle("hide",v!=="library");$("intro").classList.toggle("hide",v!=="intro");$("chat").classList.toggle("hide",v!=="chat");if(v==="intro")renderIntro();else if(v==="library")renderLib();else scrollEnd();scrollTo(0,0);snap()}
+function renderLib(){
+  $("noai0").classList.toggle("hide",!!CFG.key);
+  const sh=$("shelf");sh.replaceChildren();
+  STORIES.forEach(st=>{const b=el("button","book");b.type="button";const a=el("div","art");const prev=S;S=st;a.append(locArt(st.locs.find(l=>l.id===st.coverLoc)||st.locs[0]));S=prev;
+    const sv=readLS(st.saveKey,null);if(sv&&sv.log&&sv.log.length)a.append(el("span","badge","เล่นค้างไว้ · บทที่ "+(sv.chapter||1)));
+    const t=el("div","tx");t.append(el("h3",null,st.title),el("p",null,st.blurb));b.append(a,t);b.onclick=()=>{location.hash=st.id;route()};sh.append(b)});
+  const soon=el("div","book soon");const a=el("div","art");const t=el("div","tx");t.append(el("h3",null,"เรื่องใหม่เร็ว ๆ นี้"),el("p",null,"เรื่องต่อไปจะมาอยู่ตรงนี้"));soon.append(a,t);sh.append(soon);
+}
+function route(){const id=location.hash.slice(1);const st=STORIES.find(x=>x.id===id);if(st){loadStory(st);show("intro")}else show("library")}
+addEventListener("hashchange",()=>{if(!busy)route()});
 
 // ================= CHAT =================
 function itemNode(it){
@@ -461,13 +519,13 @@ function transcript(){
 }
 function buildPrompt(input){
   const p=G.p;
-  return `${SYS}
+  return `${sysFor(S)}
 
 === STORY BIBLE ===
-${BIBLE}
+${S.bible}
 
 === PROTAGONIST (played by the user) ===
-ชื่อ: ${p.name} · เพศชาย (พระเอก) · แทนตัวเองว่า "${p.pron}"${p.trait?"\nนิสัย: "+p.trait:""}
+ชื่อ: ${p.name} · ${S.hero} · แทนตัวเองว่า "${p.pron}"${p.trait?"\nนิสัย: "+p.trait:""}
 ${p.idea?"ไอเดียเรื่องจากผู้เล่น (นำไปแต่งเติมอย่างเป็นธรรมชาติ): "+p.idea:""}
 
 === CURRENT STATE ===
@@ -479,7 +537,7 @@ ${p.idea?"ไอเดียเรื่องจากผู้เล่น (�
 ${transcript()||"(ว่าง)"}
 
 === PLAYER INPUT ===
-${input?(input.mode?`${input.mode.toUpperCase()}: `:"")+input.text:"(START) Begin the story. First write a LONG Thai prologue in the JSON field \"prologue\": {\"title\":\"short Thai title\",\"text\":\"...\"} of about 700–1000 Thai words in 8–14 paragraphs separated by blank lines, told in second person (คุณ) and rich in detail: the protagonist's childhood above the old gold shop in Yaowarat, his late grandfather, his father's pride and the debt that is crushing the family, his sister ริน, his childhood friend ข้าวหอม and their years together, rumours about the cold heiress ลลิล วราภัทร and the formidable คุณย่าวรรณา, the day his father tells him about the arranged engagement, his feelings, the days leading up to it, and the drive to the Varaphat mansion on the night of the meeting. Weave in the player's own ideas and traits. Then in items write the opening scene: the family dinner at the mansion with คุณย่าวรรณา and his father, then the adults leave him alone with ลลิล on the balcony; ลลิล speaks first, coldly; end at the moment she waits for his answer. Use 6–10 items for this opening scene."}
+${input?(input.mode?`${input.mode.toUpperCase()}: `:"")+input.text:S.opening}
 
 Return only the JSON.`;
 }
@@ -561,7 +619,7 @@ $("more").onclick=()=>sheet(b=>{
 function confirmReset(b){
   b.replaceChildren(el("h3",null,"เริ่มเรื่องใหม่?"),el("p",null,"เรื่องที่เล่นอยู่จะถูกลบ"));
   const m=el("div","row");const y=el("button","btn","ลบและเริ่มใหม่");const n=el("button","btn alt","ยกเลิก");
-  y.type=n.type="button";y.onclick=()=>{close();G=null;history=[];save(true);show("intro")};n.onclick=close;m.append(n,y);b.append(m);
+  y.type=n.type="button";y.onclick=()=>{close();G=null;history=[];save(true);show("intro");setTimeout(()=>$("setup").scrollIntoView({behavior:"smooth"}),80)};n.onclick=close;m.append(n,y);b.append(m);
 }
 const lastInput=()=>[...G.log].reverse().find(x=>["me","say","do","plot"].includes(x.t));
 function undo(){
@@ -590,11 +648,11 @@ function mgr(b){
   CAST.forEach(c=>{
     b.append(el("h4",null,c.name));
     const s=el("div","slots");
-    POSES.forEach(p=>s.append(slot("char:"+c.id+":"+p.id,p.th,()=>portrait(c,p.id,true),promptFor(c,p),false)));
+    POSES.forEach(p=>s.append(slot(S.imgPrefix+"char:"+c.id+":"+p.id,p.th,()=>portrait(c,p.id,true),promptFor(c,p),false)));
     b.append(s);
   });
   b.append(el("h4",null,"สถานที่"));
-  const s=el("div","slots");LOCS.forEach(l=>s.append(slot("loc:"+l.id,l.th,()=>locArt(l),locPrompt(l),true)));b.append(s);
+  const s=el("div","slots");LOCS.forEach(l=>s.append(slot(S.imgPrefix+"loc:"+l.id,l.th,()=>locArt(l),locPrompt(l),true)));b.append(s);
 }
 function slot(key,label,art,prompt,wide){
   const d=el("div","slot"+(wide?" wide":""));
@@ -612,7 +670,7 @@ function slot(key,label,art,prompt,wide){
   a.append(cp,up);d.append(a);return d;
 }
 function sheetText(t){const ta=el("textarea");ta.value=t;ta.style.cssText="width:100%;min-height:140px;margin-top:8px";$("sheetBody").prepend(ta);ta.select()}
-function refreshAll(){if(ui.view==="intro")renderIntro();else if(G)render()}
+function refreshAll(){if(ui.view==="intro")renderIntro();else if(ui.view==="library")renderLib();else if(G)render()}
 
 // ================= GEMINI =================
 const API="https://generativelanguage.googleapis.com/v1beta/";
@@ -682,11 +740,13 @@ function settings(b){
   k.addEventListener("change",load);
   const sv=el("button","btn","บันทึก");sv.type="submit";
   f.append(l1,l2,st,sv);
-  f.addEventListener("submit",e=>{e.preventDefault();CFG={key:k.value.trim(),model:sel.value,models:lastList||CFG.models};try{localStorage.setItem(CFG_KEY,JSON.stringify(CFG))}catch{}close();renderIntro()});
+  f.addEventListener("submit",e=>{e.preventDefault();CFG={key:k.value.trim(),model:sel.value,models:lastList||CFG.models};try{localStorage.setItem(CFG_KEY,JSON.stringify(CFG))}catch{}close();refreshAll()});
   b.append(f);
   if(CFG.key)load();
 }
 $("openSet").onclick=()=>sheet(settings);
+$("openSetL").onclick=()=>sheet(settings);
+$("openSet0").onclick=()=>sheet(settings);
 $("openSet2").onclick=()=>sheet(settings);
 
 // ================= LOCAL STORAGE (IndexedDB for images) =================
@@ -712,8 +772,8 @@ function snap(){}
 const readLS=(k,d)=>{try{const s=localStorage.getItem(k);if(s)return JSON.parse(s)}catch{}return d};
 addEventListener("pagehide",()=>{try{if(G)localStorage.setItem(LS,JSON.stringify(G))}catch{}});
 
-G=readLS(LS,null);unlocked=readLS(LS_END,[]);
-show("intro");
+unlocked=readLS(LS_END,[]);
+route();
 idb("all").then(all=>{for(const [k,b] of Object.entries(all))IMG[k]=URL.createObjectURL(b);refreshAll()}).catch(()=>{});
 if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});
 }
