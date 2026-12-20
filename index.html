@@ -339,7 +339,11 @@ const ARR_LOCS=[
  {id:"shop",th:"ร้านทองของครอบครัวคุณ เยาวราช",en:"old family gold shop in Yaowarat Chinatown Bangkok, red and gold signage, glass display cases, evening street lights outside",c1:"#5c0f12",c2:"#e0b04a"},
  {id:"clinic",th:"ห้องพักแพทย์ในคฤหาสน์",en:"private doctor's study inside a Thai mansion, bookshelves, medical cabinet, warm desk lamp, rain on window",c1:"#1f3a40",c2:"#8fb8c0"},
  {id:"studio",th:"คอนโดสตูดิโอของดาว",en:"chic influencer studio apartment, ring light, pink neon sign, clothes rack, city view at dusk",c1:"#4a1030",c2:"#ff7aa8"},
- {id:"car",th:"ในรถของลลิล",en:"interior of a luxury black car at night, rain on the windows, city lights bokeh, leather seats",c1:"#0b0d12",c2:"#3d5a80"}
+ {id:"car",th:"ในรถของลลิล",en:"interior of a luxury black car at night, rain on the windows, city lights bokeh, leather seats",c1:"#0b0d12",c2:"#3d5a80"},
+ {id:"bed_moon",th:"ห้องนอนคอนโด วิวเมืองคืนจันทร์เต็มดวง",en:"dark cozy luxury bedroom at night, floor-to-ceiling window with full moon over city lights and river",c1:"#10131c",c2:"#5a6a8a"},
+ {id:"bed_sky",th:"ห้องนอนคอนโด วิวตึกระฟ้า",en:"dark luxury penthouse bedroom at night, floor-to-ceiling window with skyscraper skyline over river",c1:"#121214",c2:"#4a5a78"},
+ {id:"bed_sea",th:"ห้องนอนวิลล่าริมทะเล",en:"luxury seaside villa bedroom at night, moonlight on the sea, coastal town lights",c1:"#121820",c2:"#4d6f8f"},
+ {id:"bed_lake",th:"ห้องนอนวิลล่าริมทะเลสาบภูเขา",en:"luxury mountain lake villa bedroom at night, snowy peaks and moon reflected in the lake",c1:"#151a22",c2:"#7d8ca3"}
 ];
 const ENDINGS=[
  {id:"true",title:"หมั้นจริง รักจริง",cond:"ตัวเอกกับลลิลรักกันจริง (ลลิล ≥ 80) และได้รับการยอมรับจากคุณย่า (≥ 50) ฉีกสัญญาแล้วหมั้นกันจริง"},
@@ -405,7 +409,7 @@ const STORIES=[
   romanceNote:"The protagonist may romance anyone except คุณย่าวรรณา, including the men (เจฟ, เอก) and his adoptive sister เฟิร์น (no blood relation), and several people at the same time. Let each character react true to their personality: jealousy, rivalry, secret affairs, competing for him, or accepting it. Never force him to choose; consequences come from the story, not from rules.",
   opening:"(START) Begin the story. First write a LONG Thai prologue in the JSON field \"prologue\": {\"title\":\"short Thai title\",\"text\":\"...\"} of about 700–1000 Thai words in 8–14 paragraphs separated by blank lines, told in second person (คุณ) and rich in detail: the protagonist's childhood above the old gold shop in Yaowarat, his late grandfather, his father's pride and the debt that is crushing the family, his sister เฟิร์น, his childhood friend เมย์ (now owner of bar Ember) and their years together, rumours about the cold heiress ลลิล วราภัทร and her lively younger sister จ๋า and the formidable คุณย่าวรรณา, the day his father tells him about the arranged engagement, his feelings, the days leading up to it, and the drive to the Varaphat mansion on the night of the meeting. Weave in the player's own ideas and traits. Then in items write the opening scene: the family dinner at the mansion with คุณย่าวรรณา and his father, then the adults leave him alone with ลลิล on the balcony; ลลิล speaks first, coldly; end at the moment she waits for his answer. Use 6–10 items for this opening scene.",
   saveKey:"arranged-save-v2",imgPrefix:"",
-  defaults:Object.fromEntries(["lil","may","rose","taem","dao","ja","ya","jeff","ek"].flatMap(c=>["normal","blush","smile","angry","sad"].map(p=>["char:"+c+":"+p,"img/arranged/"+c+"_"+p+".webp?v=2"])))}
+  defaults:Object.fromEntries([...["lil","may","rose","taem","dao","ja","ya","jeff","ek"].flatMap(c=>["normal","blush","smile","angry","sad"].map(p=>["char:"+c+":"+p,"img/arranged/"+c+"_"+p+".webp?v=2"])),...["mansion","ballroom","bar","rooftop","condo","garden","shop","clinic","studio","car","bed_moon","bed_sky","bed_sea","bed_lake"].map(l=>["loc:"+l,"img/arranged/loc_"+l+".webp"])])}
 ];
 let S=STORIES[0],CAST=S.cast,LOCS=S.locs,CHAPTERS=S.chapters,LS=S.saveKey;
 // rename map for saves made before the 2026-12-20 cast change
