@@ -114,9 +114,10 @@ header.bar{background:var(--wine);color:#fff;display:flex;align-items:center;gap
 #choices{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
 #choices:empty{display:none}
 #choices button{flex:none;max-width:78vw;min-height:40px;padding:6px 14px;border-radius:999px;border:1.5px solid var(--red);color:var(--red);font-size:14px;text-align:start;line-height:1.35}
-.modes{display:flex;gap:6px;margin-bottom:8px}
-.modes button{flex:1;min-height:38px;border-radius:999px;background:var(--bg);font-size:14px;font-weight:500}
-.modes button[aria-pressed=true]{background:var(--red);color:#fff}
+.q{font-style:normal;font-weight:500}
+.a{font-style:italic;opacity:.78}
+.me .a{opacity:.85}
+.hint{font-size:12px;color:var(--mute);margin:0 4px 6px}
 .compose{display:flex;gap:8px;align-items:flex-end}
 .compose textarea{min-height:46px;max-height:140px;border-radius:22px;padding:11px 16px;resize:none}
 .send{width:48px;height:48px;border-radius:50%;background:var(--red);color:#fff;font-size:20px;flex:none}
@@ -201,13 +202,9 @@ header.bar{background:var(--wine);color:#fff;display:flex;align-items:center;gap
   <div id="log"><div class="inner" id="feed"></div></div>
   <div class="dock"><div>
     <div id="choices"></div>
-    <div class="modes" role="group" aria-label="โหมดการพิมพ์">
-      <button type="button" data-m="say" aria-pressed="true">💬 พูด</button>
-      <button type="button" data-m="do" aria-pressed="false">🎬 ทำ</button>
-      <button type="button" data-m="plot" aria-pressed="false">📖 กำหนดเรื่อง</button>
-    </div>
+    <p class="hint">พิมพ์ "ในเครื่องหมายคำพูด" = พูด · ไม่มีเครื่องหมาย = การกระทำหรือเล่าเหตุการณ์</p>
     <form class="compose" id="compose">
-      <textarea id="draft" rows="1" placeholder="พิมพ์สิ่งที่คุณจะพูด…" aria-label="ข้อความ"></textarea>
+      <textarea id="draft" rows="1" placeholder='เช่น ยื่นแก้วให้เธอ "ดื่มก่อนสิ"' aria-label="ข้อความ"></textarea>
       <button class="send" id="send" type="submit" aria-label="ส่ง">➤</button>
     </form>
   </div></div>
@@ -297,24 +294,21 @@ const SYS=`You are the narrator and every non-player character in a Thai interac
 
 Rules:
 1. NEVER write the protagonist's dialogue, actions, thoughts or decisions beyond what the player wrote. React to them, and stop at a moment that invites the player to respond.
-2. Player input modes:
-   - SAY = words the protagonist speaks aloud.
-   - DO = an action the protagonist performs (may mix *actions* and speech).
-   - PLOT = the player co-writes: an event, twist or scene change they want. Treat it as canon, make it happen vividly and believably, expand with sensory detail, and have characters react. Never refuse or contradict it (only soften explicit sexual detail as rule 5 says).
+2. Player input format: text inside double quotes "..." (or “...”) is the protagonist speaking aloud. Text outside quotes is the protagonist's action, OR narration/events the player is co-writing (things that happen in the world, other people arriving, twists, time skips). Treat everything outside quotes as canon: make it happen vividly and believably, expand with sensory detail, and have characters react. Never refuse or contradict it.
    Also weave the player's own story ideas from setup into the plot.
-3. Reply with 2–7 chat items. "narration" = 1–3 short sentences of scene, body language, atmosphere (present tense, refer to protagonist by name or "คุณ"). "char" = one line of a character's speech, how they'd really say it, may include a short *action* in asterisks. Several characters can be in a scene. Mostly dialogue.
+3. Reply with 2–7 chat items. "narration" = 1–3 short sentences of scene and atmosphere (present tense, refer to protagonist by name or "คุณ"). "char" = one message from a character written in the SAME format as the player: her action/expression in plain text WITHOUT quotes, and her spoken words INSIDE double quotes, e.g.  ยืนพิงเคาน์เตอร์ ยิ้มมุมปาก "ลองชิมดูสิ สูตรนี้ฉันคิดเพื่อคุณ"  Several characters can be in a scene. Mostly dialogue.
 4. For each "char" item set "pose" to one of: normal, smile, blush, angry, sad, surprised, tease — matching the emotion of that line.
 5. This is a private story for a verified adult player (20+); every character is an adult (20+). Write uncensored: do NOT censor, mask or soften words (no ***, no bleeps, no euphemism-only dialogue). Characters may swear, use crude slang, flirt boldly and talk dirty when it fits them. Mature drama is fully allowed: jealousy, betrayal, family conflict, kisses, sensual and intimate scenes. Follow the player's lead on how far a scene goes and describe it vividly in natural Thai.
 5b. The protagonist may romance several women at the same time. Let each woman react true to her personality: jealousy, rivalry, secret affairs, competing for him, or accepting it. Never force him to choose; consequences come from the story, not from rules.
-6. Affection 0–100 for each named character (for คุณย่าวรรณา it means trust/approval; for ภาคิน and ธาวิน it can go low if they are enemies). Change by -8..+8 per turn based on how the protagonist treats them, 0 if not involved. Slow-burn: ลลิล stays guarded early; show cracks as affection rises.
+6. "affection_change": the CHANGE (not the total) in each character's feeling toward the protagonist this turn. Include ONLY characters who are in the current scene and were actually affected. Usually -3..+3; up to ±6 only for a big moment. Most turns most characters get no entry. (คุณย่าวรรณา = trust/approval; ภาคิน and ธาวิน can go negative if hostile.) Slow-burn: ลลิล stays guarded early; show cracks as affection rises. Current totals are given in CURRENT STATE for reference.
 7. There is NO ending: never conclude the story or write an epilogue. Keep it open and moving with new events, pressure and chances for closeness, always following the player's direction.
-8. "new_chapter": null normally. When the story clearly moves into a new arc (big time skip, major turning point), set it to a short Thai chapter title (under 30 chars).
-9. "choices": 3 short suggestions (Thai, under 60 chars) of what the protagonist could do next, each with mode "say" or "do" (at most one "plot" twist suggestion).
+8. "new_chapter": null almost always. Only for a major new arc (big time skip or turning point, roughly every 20+ turns) give a NEW short Thai chapter title (under 30 chars, no "บทที่" prefix, never the current title).
+9. "choices": 3 short suggestions (Thai, under 70 chars) of what the protagonist could do next, written as plain strings in the player format (speech in "...", actions without quotes).
 10. "memory": a rewritten compact Thai summary (under 250 words) of important facts so far: events, promises, secrets, relationship state.
 11. "location": the current place, one of: ${LOCS.map(l=>l.id+"="+l.th).join(", ")}. "time": short time label like "คืนวันศุกร์ · 21:30".
 
 Return ONLY JSON:
-{"items":[{"type":"narration","text":"..."},{"type":"char","name":"ลลิล","pose":"normal","text":"..."}],"choices":[{"mode":"say","text":"..."}],"affection":{"ลลิล":0,"ข้าวหอม":0,"เฌอแตม":0,"มีนา":0,"พิมพ์ดาว":0,"เมย์":0,"ภาคิน":0,"คุณย่าวรรณา":0,"ริน":0,"ธาวิน":0},"location":"mansion","time":"...","new_chapter":null,"memory":"..."}`;
+{"items":[{"type":"narration","text":"..."},{"type":"char","name":"ลลิล","pose":"normal","text":"กอดอก เหลือบมอง \"...\""}],"choices":["ยิ้มบาง ๆ \"ขอบคุณนะ\""],"affection_change":{"ข้าวหอม":2},"location":"mansion","time":"...","new_chapter":null,"memory":"..."}`;
 
 // ================= HELPERS =================
 const $=i=>document.getElementById(i);
@@ -322,7 +316,8 @@ const el=(t,c,txt)=>{const e=document.createElement(t);if(c)e.className=c;if(txt
 const castBy=n=>CAST.find(c=>c.name===n||c.nick===n||(n&&n.startsWith(c.nick)));
 const locBy=id=>LOCS.find(l=>l.id===id)||LOCS[0];
 const poseBy=id=>POSES.find(p=>p.id===id)||POSES[0];
-const MODE_PH={say:"พิมพ์สิ่งที่คุณจะพูด…",do:"พิมพ์สิ่งที่คุณจะทำ เช่น จับมือเธอไว้ใต้โต๊ะ",plot:"กำหนดเหตุการณ์ เช่น ภาคินเดินเข้ามาในงานพอดี"};
+const PH='เช่น ยื่นแก้วให้เธอ "ดื่มก่อนสิ"';
+function rich(text){const f=document.createDocumentFragment();String(text).split(/("[^"]*"|“[^”]*”)/).forEach(p=>{if(!p)return;const q=/^["“]/.test(p);f.append(el("span",q?"q":"a",p))});return f}
 const LS="arranged-save-v2", LS_END="arranged-endings-v1", LS_IMG="arranged-images-v1";
 
 let G=null, mode="say", busy=false, ui={view:"intro"}, history=[];
@@ -392,6 +387,7 @@ function itemNode(it){
   if(it.t==="nar")return el("div","nar",it.text);
   if(it.t==="plot")return el("div","nar plot",it.text);
   if(it.t==="chap")return el("div","chap",it.text);
+  if(it.t==="me"){const d=el("div","me");d.append(rich(it.text));return d}
   if(it.t==="say")return el("div","me",it.text);
   if(it.t==="do")return el("div","me act",it.text);
   if(it.t==="delta")return el("div","delta",it.text);
@@ -399,7 +395,7 @@ function itemNode(it){
   if(it.t==="char"){
     const m=el("div","msg");const c=castBy(it.name);
     const a=el("div","av");a.append(c?portrait(c,it.pose):silhouette("#6a5a60"));m.append(a);
-    const b=el("div","bub");b.append(el("span","n",it.name),document.createTextNode(it.text));m.append(b);return m}
+    const b=el("div","bub");b.append(el("span","n",it.name),rich(it.text));m.append(b);return m}
   return el("div","nar",it.text||"");
 }
 function endingNode(it){
@@ -426,24 +422,23 @@ function renderStage(){
 function renderChoices(){
   const box=$("choices");box.replaceChildren();
   if(busy||G.ended)return;
-  (G.choices||[]).forEach(ch=>{const b=el("button",null,(ch.mode==="do"?"🎬 ":ch.mode==="plot"?"📖 ":"💬 ")+ch.text);b.type="button";b.onclick=()=>send(ch.mode,ch.text);box.append(b)});
+  (G.choices||[]).forEach(ch=>{const t=typeof ch==="string"?ch:ch.text;const b=el("button",null,t);b.type="button";b.onclick=()=>{dr.value=t;dr.focus();dr.dispatchEvent(new Event("input"))};box.append(b)});
 }
 function scrollEnd(){requestAnimationFrame(()=>{const l=$("log");l.scrollTop=l.scrollHeight})}
 function append(it,anim){G.log.push(it);const n=itemNode(it);if(anim)n.classList.add("pop");$("feed").append(n);scrollEnd()}
 
-document.querySelectorAll(".modes button").forEach(b=>b.onclick=()=>setMode(b.dataset.m));
-function setMode(m){mode=m;document.querySelectorAll(".modes button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===m));$("draft").placeholder=MODE_PH[m];snap()}
+function setMode(){}
 const dr=$("draft");
 dr.addEventListener("input",()=>{dr.style.height="auto";dr.style.height=Math.min(140,dr.scrollHeight)+"px";snap()});
 dr.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&matchMedia("(pointer:fine)").matches){e.preventDefault();$("compose").requestSubmit()}});
-$("compose").addEventListener("submit",e=>{e.preventDefault();const t=dr.value.trim();if(!t||busy||G.ended)return;dr.value="";dr.style.height="";send(mode,t)});
+$("compose").addEventListener("submit",e=>{e.preventDefault();const t=dr.value.trim();if(!t||busy||G.ended)return;dr.value="";dr.style.height="";send(t)});
 
-function send(m,text){
+function send(text){
   if(busy||G.ended)return;
   history.push(JSON.stringify(G));if(history.length>8)history.shift();
-  append({t:m,text},true);
+  append({t:"me",text},true);
   G.choices=[];renderChoices();
-  turn({mode:m,text});
+  turn({text});
 }
 
 // ================= AI =================
@@ -452,6 +447,7 @@ function transcript(){
     if(x.t==="nar")return "[บรรยาย] "+x.text;
     if(x.t==="chap")return "--- "+x.text+" ---";
     if(x.t==="char")return x.name+": "+x.text;
+    if(x.t==="me")return G.p.name+": "+x.text;
     if(x.t==="say")return G.p.name+" (พูด): "+x.text;
     if(x.t==="do")return G.p.name+" (ทำ): "+x.text;
     if(x.t==="plot")return "[ผู้เล่นกำหนดเหตุการณ์] "+x.text;
@@ -478,7 +474,7 @@ ${p.idea?"ไอเดียเรื่องจากผู้เล่น (�
 ${transcript()||"(ว่าง)"}
 
 === PLAYER INPUT ===
-${input?`${input.mode.toUpperCase()}: ${input.text}`:"(START) เขียนฉากเปิดเรื่อง: คืนดูตัวที่คฤหาสน์วราภัทร โต๊ะดินเนอร์ครอบครัว คุณย่าวรรณาและพ่อของตัวเอกอยู่ด้วย แล้วผู้ใหญ่ปล่อยให้ตัวเอกกับลลิลคุยกันตามลำพังที่ระเบียง ลลิลพูดประโยคแรกแบบเย็นชา จบตรงจังหวะที่เธอรอคำตอบ"}
+${input?(input.mode?`${input.mode.toUpperCase()}: `:"")+input.text:"(START) เขียนฉากเปิดเรื่อง: คืนดูตัวที่คฤหาสน์วราภัทร โต๊ะดินเนอร์ครอบครัว คุณย่าวรรณาและพ่อของตัวเอกอยู่ด้วย แล้วผู้ใหญ่ปล่อยให้ตัวเอกกับลลิลคุยกันตามลำพังที่ระเบียง ลลิลพูดประโยคแรกแบบเย็นชา จบตรงจังหวะที่เธอรอคำตอบ"}
 
 Return only the JSON.`;
 }
@@ -497,7 +493,8 @@ async function turn(input){
     if(!items.length)throw{message:"empty"};
     if(typeof r.location==="string"&&LOCS.some(l=>l.id===r.location)&&r.location!==G.loc){G.loc=r.location;renderStage()}
     if(typeof r.time==="string"&&r.time.trim())G.time=r.time.trim().slice(0,40);
-    if(typeof r.new_chapter==="string"&&r.new_chapter.trim()){G.chapter++;G.chapTitle=r.new_chapter.trim().slice(0,40);append({t:"chap",text:`บทที่ ${G.chapter} · ${G.chapTitle}`},true)}
+    if(typeof r.new_chapter==="string"){const nt=r.new_chapter.replace(/^\s*บทที่\s*\d+\s*[·:.\-]?\s*/,"").trim().slice(0,40);
+      if(nt&&nt!==G.chapTitle&&!CHAPTERS.includes(nt)&&G.turn-(G.chapTurn||0)>=10){G.chapter++;G.chapTitle=nt;G.chapTurn=G.turn;append({t:"chap",text:`บทที่ ${G.chapter} · ${nt}`},true)}}
     renderTop();
     for(const it of items){
       const text=String(it.text||"").trim();if(!text)continue;
@@ -509,13 +506,14 @@ async function turn(input){
       await wait(Math.min(1500,380+text.length*12));
     }
     const ds=[];
-    if(r.affection&&typeof r.affection==="object")for(const [k,v] of Object.entries(r.affection)){
-      const c=castBy(k);if(!c)continue;const d=Math.max(-8,Math.min(8,Math.round(+v||0)));if(!d)continue;
+    const ac=r.affection_change||r.affection;
+    if(ac&&typeof ac==="object")for(const [k,v] of Object.entries(ac)){
+      const c=castBy(k);if(!c)continue;const raw=Math.round(+v||0);if(!raw||Math.abs(raw)>10)continue;const d=Math.max(-6,Math.min(6,raw));
       G.aff[c.name]=Math.max(0,Math.min(100,(G.aff[c.name]??0)+d));ds.push(`${c.nick} ${d>0?"+":""}${d}`);
     }
     if(ds.length)append({t:"delta",text:"❤️ "+ds.join(" · ")},true);
     if(typeof r.memory==="string"&&r.memory.trim())G.memory=r.memory.trim().slice(0,2000);
-    G.choices=(Array.isArray(r.choices)?r.choices:[]).filter(c=>c&&c.text).slice(0,3).map(c=>({mode:["say","do","plot"].includes(c.mode)?c.mode:"say",text:String(c.text).slice(0,90)}));
+    G.choices=(Array.isArray(r.choices)?r.choices:[]).map(c=>typeof c==="string"?c:c&&c.text).filter(Boolean).slice(0,3).map(c=>String(c).slice(0,120));
     G.turn++;G.updated=Date.now();
     if(G.log.length>260)G.log=G.log.slice(-260);
     save();
@@ -558,12 +556,12 @@ function confirmReset(b){
   const m=el("div","row");const y=el("button","btn","ลบและเริ่มใหม่");const n=el("button","btn alt","ยกเลิก");
   y.type=n.type="button";y.onclick=()=>{close();G=null;history=[];save(true);show("intro")};n.onclick=close;m.append(n,y);b.append(m);
 }
-const lastInput=()=>[...G.log].reverse().find(x=>["say","do","plot"].includes(x.t));
+const lastInput=()=>[...G.log].reverse().find(x=>["me","say","do","plot"].includes(x.t));
 function undo(){
   if(busy)return;
   if(!history.length){toast("ย้อนไม่ได้แล้ว");return}
   const last=lastInput();G=JSON.parse(history.pop());render();save();
-  if(last){setMode(last.t);dr.value=last.text;dr.focus()}
+  if(last){dr.value=last.text;dr.focus()}
 }
 function reroll(){
   if(busy)return;
@@ -571,7 +569,7 @@ function reroll(){
   const last=lastInput();if(!last)return;
   G=JSON.parse(history[history.length-1]);render();
   append({t:last.t,text:last.text},false);
-  turn({mode:last.t,text:last.text});
+  turn(last.t==="me"?{text:last.text}:{mode:last.t,text:last.text});
 }
 function toast(t){const d=el("div","nar",t);$("feed").append(d);scrollEnd();setTimeout(()=>d.remove(),2500)}
 
