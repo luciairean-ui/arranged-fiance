@@ -96,6 +96,10 @@ header.bar{background:var(--wine);color:#fff;display:flex;align-items:center;gap
 .stage .locname{position:absolute;left:10px;top:10px;background:rgba(0,0,0,.5);color:#fff;font-size:12px;border-radius:999px;padding:3px 10px}
 .stage .who{position:absolute;right:12px;bottom:10px;height:86%;aspect-ratio:3/4;border-radius:14px;overflow:hidden;border:3px solid #fff;box-shadow:0 8px 24px rgba(0,0,0,.4);transition:opacity .25s}
 .stage .who .ph{width:100%;height:100%}
+.stage .who.sprite{right:0;bottom:0;height:100%;width:64%;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none;overflow:visible;background:none}
+.stage .who.sprite img{width:100%;height:100%;object-fit:contain;object-position:right bottom;filter:drop-shadow(0 6px 16px rgba(0,0,0,.55))}
+.stage .who.sprite .nm{left:auto;right:10px;bottom:10px;background:rgba(0,0,0,.55);border-radius:999px;padding:3px 12px}
+#cutStat{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom));z-index:60;background:rgba(20,10,14,.88);color:#fff;font-size:13px;padding:7px 14px;border-radius:999px;max-width:90vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .stage .who .nm{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.75));color:#fff;font:500 14px Mitr,sans-serif;padding:16px 8px 5px}
 #log{flex:1;overflow-y:auto;padding:14px 12px 8px}
 .inner{max-width:760px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:8px}
@@ -458,6 +462,38 @@ function silhouette(color,label){
   if(label)d.append(el("span","tag",label));
   return d;
 }
+// ---- background cut-out (runs on this device, model self-hosted in /bg) ----
+const cutKey=k=>"cut:"+k;
+const CUT_FAIL=new Set();let cutQ=[],cutBusy=false,cutLib=null;
+function cutStat(t){let d=$("cutStat");if(!t){d&&d.remove();return}if(!d){d=el("div");d.id="cutStat";document.body.append(d)}d.textContent=t}
+function queueCut(key,front){if(!IMG[key]||IMG[cutKey(key)]||CUT_FAIL.has(key)||cutQ.includes(key))return;front?cutQ.unshift(key):cutQ.push(key);runCut()}
+async function runCut(){
+  if(cutBusy)return;cutBusy=true;
+  try{
+    while(cutQ.length){
+      const key=cutQ.shift();if(!IMG[key]||IMG[cutKey(key)])continue;
+      const [cid,pose]=key.split("char:")[1].split(":");const c=CAST.find(x=>x.id===cid);
+      const label="✂️ กำลังตัดพื้นหลัง "+(c?c.name:"")+" · "+(poseBy(pose)?.th||"")+(cutQ.length?` (เหลือ ${cutQ.length})`:"");
+      cutStat(label);
+      try{
+        if(!cutLib)cutLib=await import(new URL("bg/bgrm.js",location.href).href);
+        const src=await idb("get",key);
+        const out=await cutLib.removeBackground(src,{publicPath:new URL("bg/data/",location.href).href,model:"small",device:"cpu",
+          output:{format:"image/webp",quality:.85},
+          progress:(k,cur,tot)=>{if(/fetch/.test(k)&&tot)cutStat(`✂️ โหลดตัวตัดพื้นหลัง (ครั้งแรกเท่านั้น) ${Math.round(cur/tot*100)}%`);else cutStat(label)}});
+        if(!IMG[key])continue;
+        await idb("put",cutKey(key),out);IMG[cutKey(key)]=URL.createObjectURL(out);
+        if(ui.view==="chat"&&G)renderStage();
+      }catch(e){console.log("cut fail",e);CUT_FAIL.add(key);cutStat("✂️ ตัดพื้นหลังไม่สำเร็จ");await wait(2500)}
+    }
+  }finally{cutBusy=false;cutStat("")}
+}
+async function dropCut(key){const ck=cutKey(key);CUT_FAIL.delete(key);if(IMG[ck]){URL.revokeObjectURL(IMG[ck]);delete IMG[ck]}try{await idb("del",ck)}catch{}}
+function sprite(c,pose){
+  const k=charImgKey(c,pose||"normal");const url=IMG[cutKey(k)];
+  if(!url){queueCut(k,true);return null}
+  const i=new Image();i.src=url;i.alt=c.name;return i;
+}
 function portrait(c,pose,showTag){
   const url=imgUrl(charImgKey(c,pose||"normal"));
   if(url){const d=el("div","ph");d.style.setProperty("--c",c.color);const i=new Image();i.src=url;i.alt=c.name+" "+poseBy(pose).th;i.loading="lazy";d.append(i);return d}
@@ -559,7 +595,7 @@ function renderStage(){
   const l=locBy(G.loc);$("stLoc").replaceChildren(locArt(l));$("stLocName").textContent=l.th;
   const w=$("stWho");const c=G.stage?.name&&castBy(G.stage.name);
   if(!c){w.classList.add("hide");return}
-  w.classList.remove("hide");w.replaceChildren(portrait(c,G.stage.pose),el("div","nm",c.name));
+  w.classList.remove("hide");const sp=sprite(c,G.stage.pose);w.classList.toggle("sprite",!!sp);w.replaceChildren(sp||portrait(c,G.stage.pose),el("div","nm",c.name));
 }
 function renderChoices(){
   const box=$("choices");box.replaceChildren();
@@ -738,6 +774,9 @@ function mgr(b){
       all.textContent="✓ ครบแล้ว";all.disabled=false};
     b.append(all,s);
   });
+  const cutAll=el("button","genall","✂️ ตัดพื้นหลังรูปตัวละครทั้งหมด");cutAll.type="button";
+  cutAll.onclick=()=>{let n=0;CAST.forEach(c=>POSES.forEach(p=>{const k=S.imgPrefix+"char:"+c.id+":"+p.id;if(IMG[k]&&!IMG[cutKey(k)]){CUT_FAIL.delete(k);queueCut(k);n++}}));cutAll.textContent=n?`✂️ กำลังตัด ${n} รูป ดูความคืบหน้าด้านล่าง`:"✓ ตัดพื้นหลังครบทุกรูปแล้ว"};
+  b.append(el("p","mem","รูปตัวละครจะถูกตัดพื้นหลังอัตโนมัติในเครื่องนี้ ให้ยืนบนฉากได้เลย ครั้งแรกต้องโหลดตัวตัดพื้นหลังประมาณ 55MB (แนะนำใช้ Wi-Fi) แล้วเครื่องจะจำไว้"),cutAll);
   b.append(el("h4",null,"สถานที่"));
   const s=el("div","slots");LOCS.forEach(l=>s.append(slot(S.imgPrefix+"loc:"+l.id,l.th,()=>locArt(l),locPrompt(l),true,null)));b.append(s);
 }
@@ -745,7 +784,7 @@ function slot(key,label,art,prompt,wide,who){
   const d=el("div","slot"+(wide?" wide":""));
   const frame=el("div");frame.append(art());d.append(el("div","lb",label),frame);
   const a=el("div","act");
-  const store=async b=>{await idb("put",key,b);if(IMG[key])URL.revokeObjectURL(IMG[key]);IMG[key]=URL.createObjectURL(b);frame.replaceChildren(art());refreshAll()};
+  const store=async b=>{await idb("put",key,b);if(IMG[key])URL.revokeObjectURL(IMG[key]);IMG[key]=URL.createObjectURL(b);frame.replaceChildren(art());if(who){await dropCut(key);queueCut(key)}refreshAll()};
   const g=el("button",null,"🎨 สร้าง");g.type="button";
   d.gen=async()=>{
     let ref=null,pr=prompt;
