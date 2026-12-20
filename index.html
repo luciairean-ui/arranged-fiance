@@ -165,6 +165,9 @@ header.bar{background:var(--wine);color:#fff;display:flex;align-items:center;gap
 .slot .ph{aspect-ratio:3/4}
 .slot.wide .ph{aspect-ratio:16/10}
 .slot .act{display:flex;flex-wrap:wrap;gap:4px;padding:6px}
+.slot .act a{color:inherit;text-decoration:none}
+.genall{min-height:40px;border-radius:999px;background:var(--red);color:#fff;font-size:14px;padding:0 14px;margin:0 0 8px}
+.genall:disabled{opacity:.5}
 .slot .act>*{flex:1 1 auto;min-height:34px;border-radius:8px;background:var(--card);font-size:12px;display:grid;place-items:center;cursor:pointer;padding:0 6px}
 .slot input{position:absolute;width:1px;height:1px;opacity:0}
 .slot .lb{padding:4px 8px 0;font-weight:600}
@@ -644,31 +647,50 @@ function locPrompt(l){return `Photorealistic cinematic wide establishing shot, 1
 $("openMgr").onclick=()=>sheet(mgr);
 function mgr(b){
   b.classList.add("mgr");
-  b.append(el("h3",null,"รูปตัวละครและสถานที่"),el("p","mem","กด 📋 เพื่อคัดลอกคำสั่งสร้างรูป ไปวางในแอปสร้างรูป AI (เช่น Gemini) แล้วกด ⬆️ เพื่อเลือกรูปจากเครื่อง รูปเก็บไว้ในเบราว์เซอร์นี้"));
+  b.append(el("h3",null,"รูปตัวละครและสถานที่"),el("p","mem","🎨 = ให้ Gemini สร้างรูปให้เลย (ใช้ key เดิม) · Bing = เปิด Bing Image Creator พร้อมคำสั่ง แล้วบันทึกรูปมากด ⬆️ อัปโหลด · 📋 = คัดลอกคำสั่ง\nแนะนำ: สร้างหรืออัปโหลดรูป \"ปกติ\" ก่อน แล้วกด \"สร้างครบทุกอารมณ์\" Gemini จะใช้หน้าจากรูปปกติให้เหมือนกันทุกรูป"));
   CAST.forEach(c=>{
     b.append(el("h4",null,c.name));
-    const s=el("div","slots");
-    POSES.forEach(p=>s.append(slot(S.imgPrefix+"char:"+c.id+":"+p.id,p.th,()=>portrait(c,p.id,true),promptFor(c,p),false)));
-    b.append(s);
+    const all=el("button","genall","🎨 สร้างอารมณ์ที่ยังไม่มีรูปให้ครบ");all.type="button";
+    const s=el("div","slots");const slots={};
+    POSES.forEach(p=>{const k=S.imgPrefix+"char:"+c.id+":"+p.id;const sl=slot(k,p.th,()=>portrait(c,p.id,true),promptFor(c,p),false,{c,p});slots[p.id]=sl;s.append(sl)});
+    all.onclick=async()=>{all.disabled=true;
+      for(const p of POSES){const k=S.imgPrefix+"char:"+c.id+":"+p.id;if(IMG[k])continue;all.textContent="กำลังสร้าง "+p.th+"…";
+        try{await slots[p.id].gen()}catch(e){all.textContent="หยุด: "+(e.msg||"สร้างไม่สำเร็จ");all.disabled=false;return}}
+      all.textContent="✓ ครบแล้ว";all.disabled=false};
+    b.append(all,s);
   });
   b.append(el("h4",null,"สถานที่"));
-  const s=el("div","slots");LOCS.forEach(l=>s.append(slot(S.imgPrefix+"loc:"+l.id,l.th,()=>locArt(l),locPrompt(l),true)));b.append(s);
+  const s=el("div","slots");LOCS.forEach(l=>s.append(slot(S.imgPrefix+"loc:"+l.id,l.th,()=>locArt(l),locPrompt(l),true,null)));b.append(s);
 }
-function slot(key,label,art,prompt,wide){
+function slot(key,label,art,prompt,wide,who){
   const d=el("div","slot"+(wide?" wide":""));
   const frame=el("div");frame.append(art());d.append(el("div","lb",label),frame);
   const a=el("div","act");
-  const cp=el("button",null,"📋 คำสั่ง");cp.type="button";
-  cp.onclick=async()=>{try{await navigator.clipboard.writeText(prompt);cp.textContent="✓ คัดลอกแล้ว"}catch{sheetText(prompt)}setTimeout(()=>cp.textContent="📋 คำสั่ง",1800)};
+  const store=async b=>{await idb("put",key,b);if(IMG[key])URL.revokeObjectURL(IMG[key]);IMG[key]=URL.createObjectURL(b);frame.replaceChildren(art());refreshAll()};
+  const g=el("button",null,"🎨 สร้าง");g.type="button";
+  d.gen=async()=>{
+    let ref=null,pr=prompt;
+    if(who&&who.p.id!=="normal"){const nk=S.imgPrefix+"char:"+who.c.id+":normal";try{ref=await idb("get",nk)}catch{}
+      if(ref)pr=`Use the person in the reference photo: keep exactly the same face, hairstyle, skin tone and outfit. Change only the expression and pose: ${who.p.en}. Photorealistic, waist-up portrait, vertical 3:4, soft cinematic lighting, softly blurred background.`}
+    g.textContent="กำลังสร้าง…";g.disabled=true;
+    try{const b=await genImage(pr,ref,wide?"16:9":"3:4");await store(await shrink(b));g.textContent="✓ เสร็จ"}
+    catch(e){g.textContent="✗ ไม่สำเร็จ";toastSheet(e.msg||"สร้างรูปไม่สำเร็จ");throw e}
+    finally{g.disabled=false;setTimeout(()=>g.textContent="🎨 สร้าง",2500)}
+  };
+  g.onclick=()=>d.gen().catch(()=>{});
+  const bing=el("a",null,"Bing");bing.href="https://www.bing.com/images/create?q="+encodeURIComponent(prompt.slice(0,480));bing.target="_blank";bing.rel="noopener";
+  const cp=el("button",null,"📋");cp.type="button";cp.setAttribute("aria-label","คัดลอกคำสั่ง");
+  cp.onclick=async()=>{try{await navigator.clipboard.writeText(prompt);cp.textContent="✓"}catch{sheetText(prompt)}setTimeout(()=>cp.textContent="📋",1800)};
   const up=el("label",null,"⬆️ อัปโหลด");const inp=document.createElement("input");inp.type="file";inp.accept="image/png,image/jpeg,image/webp";up.append(inp);
   inp.onchange=async()=>{
     const f=inp.files[0];if(!f)return;up.firstChild.textContent="กำลังอัปโหลด…";
-    try{const b=await shrink(f);await idb("put",key,b);if(IMG[key])URL.revokeObjectURL(IMG[key]);IMG[key]=URL.createObjectURL(b);frame.replaceChildren(art());up.firstChild.textContent="✓ เสร็จ";refreshAll()}
+    try{await store(await shrink(f));up.firstChild.textContent="✓ เสร็จ"}
     catch(e){up.firstChild.textContent="ไม่สำเร็จ";console.log(e)}
     setTimeout(()=>up.firstChild.textContent="⬆️ อัปโหลด",2000);
   };
-  a.append(cp,up);d.append(a);return d;
+  a.append(g,bing,cp,up);d.append(a);return d;
 }
+function toastSheet(t){const p=el("p","warn",t);$("sheetBody").prepend(p);p.scrollIntoView({block:"nearest"});setTimeout(()=>p.remove(),6000)}
 function sheetText(t){const ta=el("textarea");ta.value=t;ta.style.cssText="width:100%;min-height:140px;margin-top:8px";$("sheetBody").prepend(ta);ta.select()}
 function refreshAll(){if(ui.view==="intro")renderIntro();else if(ui.view==="library")renderLib();else if(G)render()}
 
@@ -715,6 +737,33 @@ async function geminiOnce(prompt,model,tries=0){
   try{return JSON.parse(txt.replace(/^```(?:json)?\s*|\s*```$/g,""))}
   catch{const a=txt.indexOf("{"),b=txt.lastIndexOf("}");if(a>=0&&b>a){try{return JSON.parse(txt.slice(a,b+1))}catch{}}
     if(tries<1)return geminiOnce(prompt,model,tries+1);throw{msg:"AI ตอบรูปแบบผิด"}}
+}
+let imgModel=null;
+async function findImageModel(){
+  if(imgModel)return imgModel;
+  const r=await fetch(API+"models?pageSize=200",{headers:{"x-goog-api-key":CFG.key}});
+  if(!r.ok)throw{msg:"API key ใช้ไม่ได้ ตรวจที่ ⚙️ ตั้งค่า AI"};
+  const ms=((await r.json()).models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes("generateContent")&&/gemini.*image|image.*gemini/i.test(m.name)).map(m=>m.name.replace(/^models\//,""));
+  const rank=id=>(/flash/i.test(id)?0:2)+(/preview|exp/i.test(id)?1:0);
+  ms.sort((a,b)=>rank(a)-rank(b));
+  if(!ms.length)throw{msg:"key นี้ไม่มีโมเดลสร้างรูปของ Gemini ให้ใช้ ลองปุ่ม Bing แทน"};
+  return imgModel=ms[0];
+}
+const b64=blob=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(",")[1]);f.readAsDataURL(blob)});
+async function genImage(prompt,ref,ratio){
+  if(!CFG.key)throw{msg:"ยังไม่ได้ใส่ Gemini API key"};
+  const model=await findImageModel();
+  const parts=[];if(ref)parts.push({inlineData:{mimeType:ref.type||"image/jpeg",data:await b64(ref)}});parts.push({text:prompt});
+  const body={contents:[{role:"user",parts}],safetySettings:SAFETY,generationConfig:{responseModalities:["TEXT","IMAGE"],imageConfig:{aspectRatio:ratio}}};
+  let res=await fetch(API+"models/"+model+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":CFG.key},body:JSON.stringify(body)});
+  if(res.status===400){delete body.generationConfig.imageConfig;res=await fetch(API+"models/"+model+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":CFG.key},body:JSON.stringify(body)})}
+  if(res.status===429)throw{msg:"โควตาสร้างรูปฟรีของ Gemini หมดหรือถี่เกินไป (บางบัญชีไม่มีโควตาสร้างรูปฟรี) ลองปุ่ม Bing แทน"};
+  if(!res.ok){let m="";try{m=(await res.json()).error?.message||""}catch{}throw{msg:"Gemini สร้างรูปไม่ได้ ("+res.status+") "+m.slice(0,120)}}
+  const j=await res.json();const ps=j.candidates?.[0]?.content?.parts||[];
+  const im=ps.find(x=>x.inlineData||x.inline_data);
+  if(!im)throw{msg:"Gemini ไม่ส่งรูปกลับมา (อาจถูกตัวกรองบล็อก) ลองปุ่ม Bing แทน"};
+  const d=im.inlineData||im.inline_data;const bin=atob(d.data);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+  return new Blob([u],{type:d.mimeType||d.mime_type||"image/png"});
 }
 async function listModels(key){
   const r=await fetch(API+"models?pageSize=200",{headers:{"x-goog-api-key":key}});
