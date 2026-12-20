@@ -124,6 +124,10 @@ header.bar{background:var(--wine);color:#fff;display:flex;align-items:center;gap
 .pro small{color:var(--red);font:600 14px Mitr,sans-serif}
 .pro h3{font-size:24px;margin:4px 0 12px}
 .pro p{margin:0 0 12px;white-space:pre-wrap;font-size:16px;line-height:1.75}
+.spk{border:0;background:color-mix(in srgb,currentColor 12%,transparent);color:inherit;border-radius:999px;width:34px;height:34px;font-size:16px;line-height:34px;padding:0;margin:6px 0 0 6px;cursor:pointer;vertical-align:middle;font-style:normal}
+.spk.on{background:var(--red);color:#fff}
+.pro .spk{display:block;margin:4px 0 0 auto;width:auto;padding:0 14px}
+.bub .spk{width:28px;height:28px;line-height:28px;font-size:14px;margin:4px 0 0 4px}
 .ending{background:var(--wine);color:#fff;border-radius:20px;padding:22px 18px;text-align:center;margin:12px 0}
 .ending small{color:var(--gold);font-weight:600;letter-spacing:.02em}
 .ending h3{font-size:26px;margin:6px 0 10px;color:#fff}
@@ -411,6 +415,36 @@ const LS_END="arranged-endings-v1";
 let G=null, mode="say", busy=false, ui={view:"intro"}, history=[];
 const CFG_KEY="gemini-cfg-v1";
 let CFG=(()=>{try{return JSON.parse(localStorage.getItem(CFG_KEY))||{}}catch{return{}}})();
+// ---- Thai voice narration (browser speechSynthesis, free/offline) ----
+const TTS_KEY="tts-cfg-v1";
+let TTS=(()=>{try{return Object.assign({auto:false,rate:1,voice:""},JSON.parse(localStorage.getItem(TTS_KEY))||{})}catch{return{auto:false,rate:1,voice:""}}})();
+function saveTTS(){try{localStorage.setItem(TTS_KEY,JSON.stringify(TTS))}catch{}}
+const VOICE_TUNE={lil:[1.05,1],kao:[1.25,1.05],taem:[1.3,1.05],meena:[1,.95],dao:[1.35,.95],may:[.95,1.05],pakin:[.7,1],thawin:[.62,.95],ya:[.85,.88],rin:[1.4,1.08]};
+const canSpeak="speechSynthesis" in window&&typeof SpeechSynthesisUtterance!=="undefined";
+function thaiVoices(){if(!canSpeak)return[];return speechSynthesis.getVoices().filter(v=>/^th/i.test(v.lang))}
+if(canSpeak)speechSynthesis.onvoiceschanged=()=>{};
+let spkBtn=null,spkGen=0;
+function ttsChunks(text){const out=[];String(text).replace(/\s+/g," ").trim().split(/(?<=[.!?…”"])\s+|\s{2,}/).forEach(part=>{while(part.length>220){let i=part.lastIndexOf(" ",220);if(i<80)i=220;out.push(part.slice(0,i));part=part.slice(i).trim()}if(part)out.push(part)});return out}
+function stopSpeak(){spkGen++;if(canSpeak)speechSynthesis.cancel();if(spkBtn){spkBtn.classList.remove("on");spkBtn.textContent=spkBtn.dataset.l||"🔊"}spkBtn=null}
+function speakItem(it,btn,queue){
+  if(!canSpeak)return false;
+  if(!queue)stopSpeak();
+  const c=it.t==="char"?castBy(it.name):null;
+  const [pitch,rate]=c&&VOICE_TUNE[c.id]?VOICE_TUNE[c.id]:(it.t==="char"?[1.15,1]:[1,1]);
+  const vs=thaiVoices();const v=vs.find(x=>x.voiceURI===TTS.voice)||vs.find(x=>/google/i.test(x.name))||vs[0];
+  let text=(it.title?it.title+". ":"")+String(it.text||"");
+  if(it.t==="char")text=text.replace(/["“”]/g,"");
+  const parts=ttsChunks(text);if(!parts.length)return false;
+  const gen=spkGen;
+  if(btn){spkBtn=btn;btn.classList.add("on");btn.textContent="⏹"}
+  parts.forEach((t,i)=>{const u=new SpeechSynthesisUtterance(t);u.lang="th-TH";if(v)u.voice=v;u.pitch=pitch;u.rate=Math.max(.5,Math.min(2,rate*(+TTS.rate||1)));
+    if(btn&&i===parts.length-1)u.onend=u.onerror=()=>{if(gen===spkGen&&spkBtn===btn){btn.classList.remove("on");btn.textContent=btn.dataset.l||"🔊";spkBtn=null}};
+    speechSynthesis.speak(u)});
+  return true;
+}
+function spkButton(it,label){const b=el("button","spk",label||"🔊");b.type="button";b.dataset.l=label||"🔊";b.title="ฟังเสียง";b.setAttribute("aria-label","ฟังเสียงอ่าน");
+  b.onclick=e=>{e.stopPropagation();if(spkBtn===b){stopSpeak();return}speakItem(it,b)};return b}
+
 let IMG={};          // key -> object URL   (char:lil:smile / loc:bar)
 let unlocked=[];
 
@@ -477,7 +511,7 @@ $("restart").onclick=()=>sheet(b=>confirmReset(b));
 $("toLib").onclick=()=>{location.hash="";route()};
 $("stageBtn").onclick=()=>{const s=$("stage");s.classList.toggle("min");$("stageBtn").textContent=s.classList.contains("min")?"▴":"▾"};
 
-function show(v){ui.view=v;$("library").classList.toggle("hide",v!=="library");$("intro").classList.toggle("hide",v!=="intro");$("chat").classList.toggle("hide",v!=="chat");if(v==="intro")renderIntro();else if(v==="library")renderLib();else scrollEnd();scrollTo(0,0);snap()}
+function show(v){if(typeof stopSpeak==="function")stopSpeak();ui.view=v;$("library").classList.toggle("hide",v!=="library");$("intro").classList.toggle("hide",v!=="intro");$("chat").classList.toggle("hide",v!=="chat");if(v==="intro")renderIntro();else if(v==="library")renderLib();else scrollEnd();scrollTo(0,0);snap()}
 function renderLib(){
   $("noai0").classList.toggle("hide",!!CFG.key);
   const sh=$("shelf");sh.replaceChildren();
@@ -491,7 +525,7 @@ addEventListener("hashchange",()=>{if(!busy)route()});
 
 // ================= CHAT =================
 function itemNode(it){
-  if(it.t==="nar")return el("div","nar",it.text);
+  if(it.t==="nar"){const n=el("div","nar",it.text);if(canSpeak)n.append(spkButton(it));return n}
   if(it.t==="plot")return el("div","nar plot",it.text);
   if(it.t==="chap")return el("div","chap",it.text);
   if(it.t==="me"){const d=el("div","me");d.append(rich(it.text));return d}
@@ -499,12 +533,12 @@ function itemNode(it){
   if(it.t==="do")return el("div","me act",it.text);
   if(it.t==="delta")return el("div","delta",it.text);
   if(it.t==="end")return endingNode(it);
-  if(it.t==="pro"){const d=el("div","pro");d.append(el("small",null,"บทนำ"),el("h3",null,it.title||"ก่อนคืนดูตัว"));String(it.text).split(/\n\s*\n|\n/).filter(x=>x.trim()).forEach(x=>d.append(el("p",null,x.trim())));return d}
+  if(it.t==="pro"){const d=el("div","pro");d.append(el("small",null,"บทนำ"),el("h3",null,it.title||"ก่อนคืนดูตัว"));String(it.text).split(/\n\s*\n|\n/).filter(x=>x.trim()).forEach(x=>d.append(el("p",null,x.trim())));if(canSpeak)d.append(spkButton(it,"🔊 ฟังบทนำ"));return d}
   if(it.t==="char"){
     const m=el("div","msg");const c=castBy(it.name);
     const a=el("div","av");a.append(c?portrait(c,it.pose):silhouette("#6a5a60"));m.append(a);
-    const b=el("div","bub");b.append(el("span","n",it.name),rich(it.text));m.append(b);return m}
-  return el("div","nar",it.text||"");
+    const b=el("div","bub");b.append(el("span","n",it.name),rich(it.text));if(canSpeak)b.append(spkButton(it));m.append(b);return m}
+  const n=el("div","nar",it.text||"");if(canSpeak)n.append(spkButton(it));return n;
 }
 function endingNode(it){
   const e=ENDINGS.find(x=>x.id===it.id)||{title:it.id};
@@ -541,7 +575,7 @@ dr.addEventListener("input",()=>{dr.style.height="auto";dr.style.height=Math.min
 dr.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&matchMedia("(pointer:fine)").matches){e.preventDefault();$("compose").requestSubmit()}});
 $("compose").addEventListener("submit",e=>{e.preventDefault();const t=dr.value.trim();if(!t||busy||G.ended)return;dr.value="";dr.style.height="";send(t)});
 
-function send(text){
+function send(text){stopSpeak();
   if(busy||G.ended)return;
   history.push(JSON.stringify(G));if(history.length>8)history.shift();
   append({t:"me",text},true);
@@ -600,7 +634,7 @@ async function turn(input){
     untype();
     const items=Array.isArray(r?.items)?r.items:[];
     if(!items.length&&!r.prologue)throw{message:"empty"};
-    if(r.prologue&&r.prologue.text){append({t:"pro",title:String(r.prologue.title||"").slice(0,60),text:String(r.prologue.text).slice(0,12000)},true);await wait(600)}
+    if(r.prologue&&r.prologue.text){const pi={t:"pro",title:String(r.prologue.title||"").slice(0,60),text:String(r.prologue.text).slice(0,12000)};append(pi,true);if(TTS.auto)speakItem(pi,null,true);await wait(600)}
     if(typeof r.location==="string"&&LOCS.some(l=>l.id===r.location)&&r.location!==G.loc){G.loc=r.location;renderStage()}
     if(typeof r.time==="string"&&r.time.trim())G.time=r.time.trim().slice(0,40);
     if(typeof r.new_chapter==="string"){const nt=r.new_chapter.replace(/^\s*บทที่\s*\d+\s*[·:.\-]?\s*/,"").trim().slice(0,40);
@@ -610,9 +644,9 @@ async function turn(input){
       const text=String(it.text||"").trim();if(!text)continue;
       if(it.type==="char"){
         const name=String(it.name||"?").slice(0,24);const pose=POSES.some(p=>p.id===it.pose)?it.pose:"normal";
-        append({t:"char",name,pose,text},true);
+        const ci={t:"char",name,pose,text};append(ci,true);if(TTS.auto)speakItem(ci,null,true);
         if(castBy(name)){G.stage={name:castBy(name).name,pose};renderStage()}
-      } else append({t:"nar",text},true);
+      } else {const ni={t:"nar",text};append(ni,true);if(TTS.auto)speakItem(ni,null,true)}
       await wait(Math.min(1500,380+text.length*12));
     }
     if(r.prologue&&r.prologue.text)setTimeout(()=>$("feed").querySelector(".pro")?.scrollIntoView({block:"start"}),50);
@@ -660,6 +694,7 @@ $("more").onclick=()=>sheet(b=>{
   add("🔄 ให้ AI ตอบใหม่",()=>{close();reroll()});
   add("❤️ ความสัมพันธ์และเรื่องย่อ",()=>sheet(relSheet));
   add("⚙️ ตั้งค่า AI",()=>sheet(settings));
+  if(canSpeak)add(TTS.auto?"🔊 อ่านออกเสียงอัตโนมัติ: เปิด":"🔇 อ่านออกเสียงอัตโนมัติ: ปิด",()=>{TTS.auto=!TTS.auto;saveTTS();if(!TTS.auto)stopSpeak();close()});
   add("🗑 เริ่มเรื่องใหม่",()=>confirmReset(b),"danger");
   b.append(m);
 });
@@ -836,6 +871,24 @@ function settings(b){
   f.addEventListener("submit",e=>{e.preventDefault();CFG={key:k.value.trim(),model:sel.value,models:lastList||CFG.models};try{localStorage.setItem(CFG_KEY,JSON.stringify(CFG))}catch{}close();refreshAll()});
   b.append(f);
   if(CFG.key)load();
+  ttsSettings(b);
+}
+function ttsSettings(b){
+  const th=el("h3",null,"🔊 เสียงบรรยายภาษาไทย");th.style.marginTop="26px";b.append(th);
+  if(!canSpeak){b.append(el("p","mem","เบราว์เซอร์นี้อ่านออกเสียงไม่ได้ ลองเปิดด้วย Chrome"));return}
+  const box=el("div");box.style.cssText="display:grid;gap:12px;margin-top:8px";
+  const la=el("label");la.style.cssText="display:flex;gap:10px;align-items:center";const ck=el("input");ck.type="checkbox";ck.checked=!!TTS.auto;ck.style.cssText="width:22px;height:22px";la.append(ck,"อ่านข้อความใหม่ให้ฟังอัตโนมัติ");
+  ck.onchange=()=>{TTS.auto=ck.checked;saveTTS();if(!TTS.auto)stopSpeak()};
+  const lr=el("label",null,"ความเร็ว");const rs=el("select");[[.8,"ช้า"],[1,"ปกติ"],[1.2,"เร็ว"],[1.4,"เร็วมาก"]].forEach(([v,t])=>{const o=el("option",null,t);o.value=v;rs.append(o)});rs.value=String(TTS.rate||1);rs.onchange=()=>{TTS.rate=+rs.value;saveTTS()};lr.append(rs);
+  const lv=el("label",null,"เสียง");const vs=el("select");lv.append(vs);
+  const note=el("p","mem","");
+  const fillV=()=>{const list=thaiVoices();vs.replaceChildren();
+    if(!list.length){const o=el("option",null,"เสียงไทยของเครื่อง");o.value="";vs.append(o);note.textContent="ยังไม่พบเสียงภาษาไทยในเครื่อง ถ้ากดทดลองแล้วไม่มีเสียง ให้ไปที่ ตั้งค่า Android → การช่วยการเข้าถึง → เอาต์พุตการอ่านออกเสียง (Text-to-speech) → เลือก Google แล้วติดตั้งข้อมูลเสียงภาษาไทย";return}
+    list.forEach(v=>{const o=el("option",null,v.name);o.value=v.voiceURI;vs.append(o)});vs.value=list.some(v=>v.voiceURI===TTS.voice)?TTS.voice:(list.find(x=>/google/i.test(x.name))||list[0]).voiceURI;note.textContent="ตัวละครแต่ละคนจะได้โทนเสียงสูงต่ำต่างกัน ผู้ชายเสียงทุ้มกว่า"};
+  vs.onchange=()=>{TTS.voice=vs.value;saveTTS()};
+  fillV();speechSynthesis.addEventListener?.("voiceschanged",fillV);
+  const tb=el("button","btn alt","▶ ทดลองฟัง");tb.type="button";tb.onclick=()=>speakItem({t:"nar",text:"คืนนั้นฝนตกหนัก แสงไฟจากโคมแดงสะท้อนบนพื้นหินอ่อน"},null);
+  box.append(la,lr,lv,note,tb);b.append(box);
 }
 $("openSet").onclick=()=>sheet(settings);
 $("openSetL").onclick=()=>sheet(settings);
