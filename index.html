@@ -836,6 +836,9 @@ function mgr(b){
   });
   const cutAll=el("button","genall","✂️ ตัดพื้นหลังรูปตัวละครทั้งหมด");cutAll.type="button";
   cutAll.onclick=()=>{let n=0;CAST.forEach(c=>POSES.forEach(p=>{const k=S.imgPrefix+"char:"+c.id+":"+p.id;if(IMG[k]&&!IMG[cutKey(k)]){CUT_FAIL.delete(k);queueCut(k);n++}}));cutAll.textContent=n?`✂️ กำลังตัด ${n} รูป ดูความคืบหน้าด้านล่าง`:"✓ ตัดพื้นหลังครบทุกรูปแล้ว"};
+  const rs=el("button","genall","↺ กลับไปใช้รูปชุดล่าสุดจากเว็บ");rs.type="button";
+  rs.onclick=async()=>{rs.disabled=true;rs.textContent="กำลังรีเซ็ต…";await resetToDefaults();const y=$("sheetBody").scrollTop;sheet(mgr);$("sheetBody").scrollTop=y};
+  b.append(el("p","mem","รูปที่อัปโหลดเองจะถูกใช้แทนรูปของเว็บ ถ้าอยากกลับไปใช้รูปของเว็บ กดปุ่มนี้ (รูปที่อัปโหลดเองในเครื่องนี้จะถูกลบ)"),rs);
   b.append(el("p","mem","รูปตัวละครจะถูกตัดพื้นหลังอัตโนมัติในเครื่องนี้ ให้ยืนบนฉากได้เลย ครั้งแรกต้องโหลดตัวตัดพื้นหลังประมาณ 55MB (แนะนำใช้ Wi-Fi) แล้วเครื่องจะจำไว้"),cutAll);
   b.append(el("h4",null,"สถานที่"));
   const s=el("div","slots");LOCS.forEach(l=>s.append(slot(S.imgPrefix+"loc:"+l.id,l.th,()=>locArt(l),locPrompt(l),true,null)));b.append(s);
@@ -1066,8 +1069,17 @@ addEventListener("pagehide",()=>{try{if(G)localStorage.setItem(LS,JSON.stringify
 
 unlocked=readLS(LS_END,[]);
 route();
+// one-time: when the shipped image set changes, drop this device's own uploads for those slots so the new set shows
+const IMG_SET_V=3;
+async function resetToDefaults(){
+  const keys=new Set();for(const st of STORIES)for(const k of Object.keys(st.defaults||{})){keys.add(st.imgPrefix+k);keys.add(cutKey(st.imgPrefix+k))}
+  for(const k of keys){if(IMG[k]?.startsWith?.("blob:")){URL.revokeObjectURL(IMG[k]);delete IMG[k];try{await idb("del",k)}catch{}}}
+  applyDefaults();refreshAll();
+}
 function applyDefaults(){for(const st of STORIES)for(const [k,u] of Object.entries(st.defaults||{})){const key=st.imgPrefix+k;if(!IMG[key]){IMG[key]=u;IMG[cutKey(key)]=u}}}
-idb("all").then(all=>{for(const [k,b] of Object.entries(all))IMG[k]=URL.createObjectURL(b);applyDefaults();refreshAll()}).catch(()=>{applyDefaults();refreshAll()});
+idb("all").then(async all=>{for(const [k,b] of Object.entries(all))IMG[k]=URL.createObjectURL(b);
+  if(+(localStorage.getItem("img-set-v")||0)<IMG_SET_V){await resetToDefaults();try{localStorage.setItem("img-set-v",IMG_SET_V)}catch{}}
+  applyDefaults();refreshAll()}).catch(()=>{applyDefaults();refreshAll()});
 if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});
 }
 </script>
