@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#4a0d1f">
 <link rel="manifest" href="manifest.json">
 <title>คู่หมั้นจัดแจง</title>
@@ -450,30 +451,55 @@ const CFG_KEY="gemini-cfg-v1";
 let CFG=(()=>{try{return JSON.parse(localStorage.getItem(CFG_KEY))||{}}catch{return{}}})();
 // ---- Thai voice narration (browser speechSynthesis, free/offline) ----
 const TTS_KEY="tts-cfg-v1";
-let TTS=(()=>{try{return Object.assign({auto:false,rate:1,voice:""},JSON.parse(localStorage.getItem(TTS_KEY))||{})}catch{return{auto:false,rate:1,voice:""}}})();
+let TTS=(()=>{try{return Object.assign({auto:false,rate:1,voice:"",engine:"google"},JSON.parse(localStorage.getItem(TTS_KEY))||{})}catch{return{auto:false,rate:1,voice:""}}})();
 function saveTTS(){try{localStorage.setItem(TTS_KEY,JSON.stringify(TTS))}catch{}}
 const VOICE_TUNE={lil:[1.05,1],may:[1.25,1.05],dao:[1.3,1.05],taem:[1,.95],ja:[1.35,1.05],rose:[.95,1.05],jeff:[.7,1],ek:[.62,.95],ya:[.85,.88],fern:[1.4,1.08]};
-const canSpeak="speechSynthesis" in window&&typeof SpeechSynthesisUtterance!=="undefined";
-function thaiVoices(){if(!canSpeak)return[];return speechSynthesis.getVoices().filter(v=>/^th/i.test(v.lang))}
-if(canSpeak)speechSynthesis.onvoiceschanged=()=>{};
+const hasSynth="speechSynthesis" in window&&typeof SpeechSynthesisUtterance!=="undefined";const canSpeak=true;
+function thaiVoices(){if(!hasSynth)return[];return speechSynthesis.getVoices().filter(v=>/^th/i.test(v.lang))}
+if(hasSynth)speechSynthesis.onvoiceschanged=()=>{};
 let spkBtn=null,spkGen=0;
 function ttsChunks(text){const out=[];String(text).replace(/\s+/g," ").trim().split(/(?<=[.!?…”"])\s+|\s{2,}/).forEach(part=>{while(part.length>220){let i=part.lastIndexOf(" ",220);if(i<80)i=220;out.push(part.slice(0,i));part=part.slice(i).trim()}if(part)out.push(part)});return out}
-function stopSpeak(){spkGen++;if(canSpeak)speechSynthesis.cancel();if(spkBtn){spkBtn.classList.remove("on");spkBtn.textContent=spkBtn.dataset.l||"🔊"}spkBtn=null}
-function speakItem(it,btn,queue){
-  if(!canSpeak)return false;
-  if(!queue)stopSpeak();
+function stopSpeak(){spkGen++;gQ=[];if(gAudio){gAudio.pause();gAudio.src="";gAudio=null}if(hasSynth)speechSynthesis.cancel();if(spkBtn){spkBtn.classList.remove("on");spkBtn.textContent=spkBtn.dataset.l||"🔊"}spkBtn=null}
+// Google Translate voice: plays Google's Thai TTS audio in chunks of <=190 chars, one after another
+let gQ=[],gAudio=null;
+function gChunks(text){const out=[];ttsChunks(text).forEach(p=>{while(p.length>190){let k=p.lastIndexOf(" ",190);if(k<60)k=190;out.push(p.slice(0,k));p=p.slice(k).trim()}if(p)out.push(p)});return out}
+function gNext(){
+  if(gAudio||!gQ.length)return;
+  const job=gQ.shift();const a=new Audio();gAudio=a;
+  a.preservesPitch=false;a.mozPreservesPitch=false;a.webkitPreservesPitch=false;
+  a.src="https://translate.google.com/translate_tts?ie=UTF-8&tl=th&client=tw-ob&q="+encodeURIComponent(job.t);
+  const done=()=>{if(gAudio!==a)return;gAudio=null;job.end&&job.end();gNext()};
+  a.onended=done;
+  a.onerror=()=>{if(gAudio!==a)return;gAudio=null;gQ=gQ.filter(x=>x.gen!==job.gen);
+    if(!TTS._warned){TTS._warned=1;cutStat("เสียง Google ใช้ไม่ได้ตอนนี้ ใช้เสียงของเครื่องแทน");setTimeout(()=>cutStat(""),3000)}
+    synthSpeak(job.item,job.btn,job.gen,true);gNext()};
+  a.onloadedmetadata=()=>{a.playbackRate=job.r};
+  a.play().catch(()=>{});a.playbackRate=job.r;
+}
+function synthSpeak(it,btn,gen,fromFail){
+  if(!hasSynth){if(btn)resetBtn(btn,gen);return}
   const c=it.t==="char"?castBy(it.name):null;
   const [pitch,rate]=c&&VOICE_TUNE[c.id]?VOICE_TUNE[c.id]:(it.t==="char"?[1.15,1]:[1,1]);
   const vs=thaiVoices();const v=vs.find(x=>x.voiceURI===TTS.voice)||vs.find(x=>/google/i.test(x.name))||vs[0];
-  let text=(it.title?it.title+". ":"")+String(it.text||"");
-  if(it.t==="char")text=text.replace(/["“”]/g,"");
-  const parts=ttsChunks(text);if(!parts.length)return false;
-  const gen=spkGen;
-  if(btn){spkBtn=btn;btn.classList.add("on");btn.textContent="⏹"}
+  const parts=ttsChunks(itemText(it));
   parts.forEach((t,i)=>{const u=new SpeechSynthesisUtterance(t);u.lang="th-TH";if(v)u.voice=v;u.pitch=pitch;u.rate=Math.max(.5,Math.min(2,rate*(+TTS.rate||1)));
-    if(btn&&i===parts.length-1)u.onend=u.onerror=()=>{if(gen===spkGen&&spkBtn===btn){btn.classList.remove("on");btn.textContent=btn.dataset.l||"🔊";spkBtn=null}};
+    if(btn&&i===parts.length-1)u.onend=u.onerror=()=>resetBtn(btn,gen);
     speechSynthesis.speak(u)});
-  return true;
+}
+function resetBtn(btn,gen){if(gen===spkGen&&spkBtn===btn){btn.classList.remove("on");btn.textContent=btn.dataset.l||"🔊";spkBtn=null}}
+function itemText(it){let text=(it.title?it.title+". ":"")+String(it.text||"");if(it.t==="char")text=text.replace(/["“”]/g,"");return text}
+function speakItem(it,btn,queue){
+  if(!queue)stopSpeak();
+  const gen=spkGen;
+  if(!itemText(it).trim())return false;
+  if(btn){spkBtn=btn;btn.classList.add("on");btn.textContent="⏹"}
+  if(TTS.engine==="device"){synthSpeak(it,btn,gen);return true}
+  const r=Math.max(.6,Math.min(2,+TTS.rate||1)); // Google's Thai voice is female; kept natural (no pitch shift)
+  const parts=gChunks(itemText(it));
+  parts.forEach((t,i)=>gQ.push({t,r,gen,item:i===0?{...it,text:parts.slice(i).join(" "),title:""}:null,btn,end:btn&&i===parts.length-1?()=>resetBtn(btn,gen):null}));
+  // a failure mid-item falls back to the device voice for the rest of that item
+  gQ.forEach((x,k)=>{if(x.gen===gen&&!x.item){const idx=parts.indexOf(x.t);x.item={...it,title:"",text:parts.slice(Math.max(0,idx)).join(" ")}}});
+  gNext();return true;
 }
 function spkButton(it,label){const b=el("button","spk",label||"🔊");b.type="button";b.dataset.l=label||"🔊";b.title="ฟังเสียง";b.setAttribute("aria-label","ฟังเสียงอ่าน");
   b.onclick=e=>{e.stopPropagation();if(spkBtn===b){stopSpeak();return}speakItem(it,b)};return b}
@@ -948,20 +974,23 @@ function settings(b){
 }
 function ttsSettings(b){
   const th=el("h3",null,"🔊 เสียงบรรยายภาษาไทย");th.style.marginTop="26px";b.append(th);
-  if(!canSpeak){b.append(el("p","mem","เบราว์เซอร์นี้อ่านออกเสียงไม่ได้ ลองเปิดด้วย Chrome"));return}
+
   const box=el("div");box.style.cssText="display:grid;gap:12px;margin-top:8px";
   const la=el("label");la.style.cssText="display:flex;gap:10px;align-items:center";const ck=el("input");ck.type="checkbox";ck.checked=!!TTS.auto;ck.style.cssText="width:22px;height:22px";la.append(ck,"อ่านข้อความใหม่ให้ฟังอัตโนมัติ");
   ck.onchange=()=>{TTS.auto=ck.checked;saveTTS();if(!TTS.auto)stopSpeak()};
   const lr=el("label",null,"ความเร็ว");const rs=el("select");[[.8,"ช้า"],[1,"ปกติ"],[1.2,"เร็ว"],[1.4,"เร็วมาก"]].forEach(([v,t])=>{const o=el("option",null,t);o.value=v;rs.append(o)});rs.value=String(TTS.rate||1);rs.onchange=()=>{TTS.rate=+rs.value;saveTTS()};lr.append(rs);
-  const lv=el("label",null,"เสียง");const vs=el("select");lv.append(vs);
+  const le=el("label",null,"แหล่งเสียง");const es=el("select");[["google","เสียง Google Translate (แนะนำ ต้องต่อเน็ต)"],["device","เสียงของเครื่อง"]].forEach(([v,t])=>{const o=el("option",null,t);o.value=v;es.append(o)});es.value=TTS.engine||"google";le.append(es);
+  const lv=el("label",null,"เสียงของเครื่อง");const vs=el("select");lv.append(vs);
+  const syncV=()=>{lv.style.display=es.value==="device"?"":"none"};es.onchange=()=>{TTS.engine=es.value;saveTTS();syncV()};syncV();
   const note=el("p","mem","");
   const fillV=()=>{const list=thaiVoices();vs.replaceChildren();
     if(!list.length){const o=el("option",null,"เสียงไทยของเครื่อง");o.value="";vs.append(o);note.textContent="ยังไม่พบเสียงภาษาไทยในเครื่อง ถ้ากดทดลองแล้วไม่มีเสียง ให้ไปที่ ตั้งค่า Android → การช่วยการเข้าถึง → เอาต์พุตการอ่านออกเสียง (Text-to-speech) → เลือก Google แล้วติดตั้งข้อมูลเสียงภาษาไทย";return}
-    list.forEach(v=>{const o=el("option",null,v.name);o.value=v.voiceURI;vs.append(o)});vs.value=list.some(v=>v.voiceURI===TTS.voice)?TTS.voice:(list.find(x=>/google/i.test(x.name))||list[0]).voiceURI;note.textContent="ตัวละครแต่ละคนจะได้โทนเสียงสูงต่ำต่างกัน ผู้ชายเสียงทุ้มกว่า"};
+    list.forEach(v=>{const o=el("option",null,v.name);o.value=v.voiceURI;vs.append(o)});vs.value=list.some(v=>v.voiceURI===TTS.voice)?TTS.voice:(list.find(x=>/google/i.test(x.name))||list[0]).voiceURI;note.textContent="เสียง Google Translate เป็นเสียงผู้หญิงภาษาไทยชัด ๆ ถ้าเน็ตหลุดจะใช้เสียงของเครื่องแทน"};
   vs.onchange=()=>{TTS.voice=vs.value;saveTTS()};
-  fillV();speechSynthesis.addEventListener?.("voiceschanged",fillV);
+  fillV();if(hasSynth)speechSynthesis.addEventListener?.("voiceschanged",fillV);
+  const sync2=()=>{note.style.display=es.value==="device"?"":"none"};es.addEventListener("change",sync2);sync2();
   const tb=el("button","btn alt","▶ ทดลองฟัง");tb.type="button";tb.onclick=()=>speakItem({t:"nar",text:"คืนนั้นฝนตกหนัก แสงไฟจากโคมแดงสะท้อนบนพื้นหินอ่อน"},null);
-  box.append(la,lr,lv,note,tb);b.append(box);
+  box.append(la,lr,le,lv,note,tb);b.append(box);
 }
 $("openSet").onclick=()=>sheet(settings);
 $("openSetL").onclick=()=>sheet(settings);
