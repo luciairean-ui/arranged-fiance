@@ -611,17 +611,38 @@ function refreshAll(){if(ui.view==="intro")renderIntro();else if(G)render()}
 // ================= GEMINI =================
 const API="https://generativelanguage.googleapis.com/v1beta/";
 const SAFETY=["HARM_CATEGORY_HARASSMENT","HARM_CATEGORY_HATE_SPEECH","HARM_CATEGORY_SEXUALLY_EXPLICIT","HARM_CATEGORY_DANGEROUS_CONTENT"].map(category=>({category,threshold:"BLOCK_NONE"}));
-async function gemini(prompt,tries=0){
-  const model=CFG.model||"gemini-flash-latest";
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function gemini(prompt){
+  const first=CFG.model||"gemini-flash-latest";
+  let pool=CFG.models;
+  let last;
+  const tried=new Set();
+  for(let round=0;round<4;round++){
+    let model=round===0?first:null;
+    if(!model){
+      if(!pool){try{pool=(await listModels(CFG.key)).map(m=>m.id);CFG.models=pool;localStorage.setItem(CFG_KEY,JSON.stringify(CFG))}catch{pool=["gemini-flash-latest","gemini-flash-lite-latest"]}}
+      const rank=id=>(/flash/i.test(id)?0:2)+(/lite/i.test(id)?1:0)+(/preview|exp/i.test(id)?1:0);
+      model=pool.filter(id=>!tried.has(id)&&!/pro/i.test(id)).sort((a,b)=>rank(a)-rank(b))[0];
+      if(!model)break;
+    }
+    tried.add(model);
+    for(let t=0;t<2;t++){
+      try{const r=await geminiOnce(prompt,model);if(model!==first)toast("ใช้โมเดลสำรอง "+model+" เพราะ "+first+" คนใช้เยอะ");return r}
+      catch(e){last=e;if(!e.retry)throw e;if(e.next)break;await sleep(2000*(t+1))}
+    }
+  }
+  throw last||{msg:"Gemini ขัดข้อง"};
+}
+async function geminiOnce(prompt,model,tries=0){
   let res;
   try{
     res=await fetch(API+"models/"+encodeURIComponent(model).replace("%2F","/")+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":CFG.key},
       body:JSON.stringify({contents:[{role:"user",parts:[{text:prompt}]}],safetySettings:SAFETY,generationConfig:{temperature:1,responseMimeType:"application/json"}})});
   }catch{throw{msg:"เชื่อมต่อ Gemini ไม่ได้ ตรวจอินเทอร์เน็ต"}}
-  if(res.status===429)throw{msg:"ใช้โควตาฟรีเร็วเกินไปหรือหมดโควตาวันนี้ รอสักครู่แล้วลองใหม่"};
+  if(res.status===429)throw{retry:true,next:true,msg:"ใช้โควตาฟรีเร็วเกินไปหรือหมดโควตาวันนี้ รอสักครู่แล้วลองใหม่"};
   if(res.status===400||res.status===403){let m="";try{m=(await res.json()).error?.message||""}catch{}throw{msg:/API key/i.test(m)?"API key ไม่ถูกต้อง ตรวจที่ ⚙️ ตั้งค่า AI":"Gemini ปฏิเสธคำขอ: "+m.slice(0,140)}}
-  if(res.status===404)throw{msg:"ไม่พบโมเดล "+model+" ลองเลือกโมเดลอื่นใน ⚙️ ตั้งค่า AI"};
-  if(!res.ok){if(tries<1&&res.status>=500){await wait(1500);return gemini(prompt,tries+1)}throw{msg:"Gemini ขัดข้อง ("+res.status+")"}}
+  if(res.status===404)throw{retry:true,next:true,msg:"ไม่พบโมเดล "+model+" ลองเลือกโมเดลอื่นใน ⚙️ ตั้งค่า AI"};
+  if(!res.ok)throw{retry:res.status>=500,msg:res.status===503?"เซิร์ฟเวอร์ Gemini คนใช้เยอะมากตอนนี้ รอสักครู่แล้วลองใหม่ หรือเปลี่ยนโมเดลใน ⚙️ ตั้งค่า AI":"Gemini ขัดข้อง ("+res.status+")"};
   const j=await res.json();
   if(j.promptFeedback?.blockReason)throw{msg:"Gemini บล็อกเนื้อหานี้ ลองเปลี่ยนคำพูดหรือกด ↩︎ ย้อน"};
   const c=j.candidates?.[0];
@@ -629,7 +650,7 @@ async function gemini(prompt,tries=0){
   if(!txt){throw{msg:c?.finishReason==="SAFETY"||c?.finishReason==="PROHIBITED_CONTENT"?"Gemini บล็อกเนื้อหานี้ ลองเปลี่ยนคำพูดหรือกด ↩︎ ย้อน":"AI ตอบกลับว่างเปล่า"}}
   try{return JSON.parse(txt.replace(/^```(?:json)?\s*|\s*```$/g,""))}
   catch{const a=txt.indexOf("{"),b=txt.lastIndexOf("}");if(a>=0&&b>a){try{return JSON.parse(txt.slice(a,b+1))}catch{}}
-    if(tries<1)return gemini(prompt,tries+1);throw{msg:"AI ตอบรูปแบบผิด"}}
+    if(tries<1)return geminiOnce(prompt,model,tries+1);throw{msg:"AI ตอบรูปแบบผิด"}}
 }
 async function listModels(key){
   const r=await fetch(API+"models?pageSize=200",{headers:{"x-goog-api-key":key}});
@@ -649,12 +670,13 @@ function settings(b){
     if(!list.length)list=[{id:"gemini-flash-latest",label:"Gemini Flash (ล่าสุด)"}];
     list.forEach(m=>{const o=el("option",null,m.label+" · "+m.id);o.value=m.id;sel.append(o)});
     sel.value=cur&&[...sel.options].some(o=>o.value===cur)?cur:(list.find(m=>/flash/i.test(m.id)&&!/lite/i.test(m.id))||list[0]).id};
+  let lastList=null;
   fill([]);
-  const load=async()=>{const key=k.value.trim();if(!key)return;st.textContent="กำลังโหลดรายชื่อโมเดล…";try{const list=await listModels(key);fill(list);st.textContent="✓ key ใช้ได้ พบ "+list.length+" โมเดล แนะนำรุ่น Flash (ฟรีและเร็ว)"}catch(e){st.textContent=e===400||e===403?"✗ API key ไม่ถูกต้อง":"✗ ตรวจสอบ key ไม่ได้ ("+e+")"}};
+  const load=async()=>{const key=k.value.trim();if(!key)return;st.textContent="กำลังโหลดรายชื่อโมเดล…";try{const list=await listModels(key);lastList=list.map(m=>m.id);fill(list);st.textContent="✓ key ใช้ได้ พบ "+list.length+" โมเดล แนะนำรุ่น Flash (ฟรีและเร็ว)"}catch(e){st.textContent=e===400||e===403?"✗ API key ไม่ถูกต้อง":"✗ ตรวจสอบ key ไม่ได้ ("+e+")"}};
   k.addEventListener("change",load);
   const sv=el("button","btn","บันทึก");sv.type="submit";
   f.append(l1,l2,st,sv);
-  f.addEventListener("submit",e=>{e.preventDefault();CFG={key:k.value.trim(),model:sel.value};try{localStorage.setItem(CFG_KEY,JSON.stringify(CFG))}catch{}close();renderIntro()});
+  f.addEventListener("submit",e=>{e.preventDefault();CFG={key:k.value.trim(),model:sel.value,models:lastList||CFG.models};try{localStorage.setItem(CFG_KEY,JSON.stringify(CFG))}catch{}close();renderIntro()});
   b.append(f);
   if(CFG.key)load();
 }
