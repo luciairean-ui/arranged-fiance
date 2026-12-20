@@ -6,7 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#4a0d1f">
 <link rel="manifest" href="manifest.json">
-<title>คู่หมั้นจัดแจง</title>
+<title>นิยายแชต</title>
 <meta name="description" content="นิยายรักแบบแชตกับ AI เรื่องคู่หมั้นจัดแจง">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600&family=Mitr:wght@500;600&display=swap" rel="stylesheet">
@@ -252,7 +252,7 @@ header.bar{background:var(--wine);color:#fff;display:flex;align-items:center;gap
 <section id="chat" class="hide">
   <header class="bar">
     <button class="icon" id="back" aria-label="กลับหน้าแรก">‹</button>
-    <div class="ttl"><b>คู่หมั้นจัดแจง</b><small id="chapLbl">บทที่ 1</small></div>
+    <div class="ttl"><b id="storyTtl">คู่หมั้นจัดแจง</b><small id="chapLbl">บทที่ 1</small></div>
     <button class="heart" id="heart" aria-label="ดูความสัมพันธ์">❤️ <span id="hv">ลิล 15</span></button>
     <button class="icon" id="stageBtn" aria-label="ซ่อนหรือแสดงฉาก">▾</button>
     <button class="icon" id="more" aria-label="เมนู">⋯</button>
@@ -412,6 +412,123 @@ const STORIES=[
   saveKey:"arranged-save-v2",imgPrefix:"",
   defaults:Object.fromEntries([...["lil","may","rose","taem","dao","ja","fern","ya","jeff","ek"].flatMap(c=>["normal","blush","smile","angry","sad"].map(p=>["char:"+c+":"+p,"img/arranged/"+c+"_"+p+".webp?v=2"])),...["mansion","ballroom","bar","rooftop","condo","garden","shop","clinic","studio","car","bed_moon","bed_sky","bed_sea","bed_lake"].map(l=>["loc:"+l,"img/arranged/loc_"+l+".webp"])])}
 ];
+// ================= MORE STORIES (reuse the same character & location images) =================
+function mkStory(o){
+  const cast=o.cast.map(([img,name,nick,age,role,desc,bio,start])=>{const b=ARR_CAST.find(c=>c.id===img);return{id:img,name,nick,role:role+" · "+age,desc,color:b.color,lead:img!==o.elder,start,look:b.look,age}});
+  const elder=cast.find(c=>c.id===o.elder);
+  const profiles=Object.fromEntries(o.cast.map(([img,,,,, desc,bio])=>[img,{bio,traits:desc}]));
+  const locs=ARR_LOCS.map(l=>({...l,th:o.locs[l.id]||l.th}));
+  const lines=cast.map(c=>`- ${c.name}${c.nick!==c.name?` (${c.nick})`:""} ${c.age} ${c.role.replace(/ · \d+$/,"")}: ${c.desc} ${profiles[c.id].bio}`).join("\n");
+  const bible=`ชื่อเรื่อง: ${o.title} (${o.genre})
+ฉาก: กรุงเทพฯ ปัจจุบัน
+ปมเปิด: ${o.premise}
+ตัวเอก: ผู้ชาย (พระเอก) ผู้เล่นเป็นคนบังคับ
+ตัวละคร (ใช้ชื่อในช่อง name ให้ตรงตามนี้ ทุกคนอายุ 20 ปีขึ้นไป):
+${lines}
+ตัวเอกจีบได้ทุกคนยกเว้น${elder.name} รวมถึงผู้ชาย ถ้าผู้เล่นพาไปทางนั้น และจีบหลายคนพร้อมกันได้ ${o.relNote||""}
+ตัวละครประกอบอื่นใส่ได้ตามต้องการ ใช้ชื่อสั้น ๆ
+แนวทางเรื่อง: ไม่มีโครงเรื่องตายตัวและไม่มีตอนจบ เรื่องดำเนินไปเรื่อย ๆ ตามการกระทำของผู้เล่นและสิ่งที่ผู้เล่นกำหนด
+ปมที่หยิบมาใช้ได้ตามจังหวะ (ไม่บังคับ): ${o.hooks}
+ห้ามปิดเรื่องหรือเขียนบทส่งท้าย ให้ชีวิตดำเนินต่อและเปิดเรื่องใหม่ต่อไปได้เสมอ`;
+  return{id:o.id,title:o.title,tag:o.tag,blurb:o.blurb,syn:o.syn,cast,profiles,locs,bible,chapters:o.chapters,coverLoc:o.coverLoc,startLoc:o.startLoc,startTime:o.startTime,
+    hero:"เพศชาย (พระเอก)",namePh:o.namePh,traitPh:o.traitPh,ideaPh:o.ideaPh,
+    affNote:`(${elder.name} = trust/approval; ${o.rivals} can go negative if hostile.) Romance builds slowly; let each character open up at her own pace.`,
+    romanceNote:`The protagonist may romance anyone except ${elder.name}, including the men, and several people at the same time. ${o.relNote?o.relNote+" ":""}Let each character react true to their personality: jealousy, rivalry, secret affairs, competing for him, or accepting it. Never force him to choose.`,
+    opening:`(START) Begin the story. First write a LONG Thai prologue in the JSON field "prologue": {"title":"short Thai title","text":"..."} of about 700–1000 Thai words in 8–14 paragraphs separated by blank lines, told in second person (คุณ) and rich in detail: ${o.pro} Weave in the player's own ideas and traits. Then in items write the opening scene: ${o.scene} Use 6–10 items for this opening scene.`,
+    saveKey:o.id+"-save-v1",imgPrefix:""};
+}
+const MORE_STORIES=[
+ mkStory({id:"bodyguard",title:"บอดี้การ์ดของคุณหนู",genre:"นิยายรักแอ็กชันดราม่า",elder:"ya",rivals:"ธีร์ and อาจารย์ปกรณ์",
+  tag:"รักแอ็กชัน · คุณคือบอดี้การ์ด · จีบได้ทุกคน · เรื่องไม่มีวันจบ",
+  blurb:"อดีตหน่วยรบพิเศษถูกจ้างมาคุ้มกันสามพี่น้องตระกูลมหาเศรษฐี หลังมีจดหมายขู่ลักพาตัว งานที่อันตรายที่สุดคือหัวใจตัวเอง",
+  syn:["ตระกูล",["ศิริวงศ์"]," ได้รับจดหมายขู่ลักพาตัวทายาท คุณนายบุษบาจึงจ้างคุณ อดีตทหารหน่วยรบพิเศษ ให้ย้ายเข้ามาอยู่ในคฤหาสน์และคุ้มกัน ",["สามพี่น้อง"]," ที่ไม่มีใครอยากได้บอดี้การ์ดเลยสักคน ศัตรูอาจอยู่ข้างนอก หรืออาจนั่งร่วมโต๊ะอาหารกับคุณทุกคืน"],
+  premise:"ตระกูลศิริวงศ์ เจ้าของอาณาจักรอสังหาริมทรัพย์ ได้รับจดหมายขู่ลักพาตัวทายาทติดกันสามฉบับ คุณนายบุษบาจ้างตัวเอก อดีตทหารหน่วยรบพิเศษที่เพิ่งปลดประจำการและกำลังต้องการเงิน ให้เป็นบอดี้การ์ดประจำตัวสามพี่น้อง พักอยู่ในเรือนรับรองของคฤหาสน์ ยังไม่มีใครรู้ว่าใครอยู่เบื้องหลังจดหมาย",
+  hooks:"จดหมายขู่ฉบับใหม่, สตอล์กเกอร์ของมิน, แพรวแอบหนีเที่ยวกลางคืน, ธีร์กับอาจารย์ปกรณ์มีลับลมคมใน, นิวแฟนเก่าที่ยังตัดใจไม่ขาด, ความลับสุขภาพของคุณนาย, ภารกิจคุ้มกันนอกสถานที่",
+  chapters:["วันแรกในคฤหาสน์","จดหมายฉบับที่สี่","คืนที่แพรวหายไป","เงาในงานกาลา"],coverLoc:"car",startLoc:"mansion",startTime:"บ่ายวันจันทร์ · 16:00",
+  namePh:"เช่น ภาคภูมิ",traitPh:"เช่น นิ่ง พูดน้อย ฝีมือดี ใจอ่อนกับผู้หญิง",ideaPh:"เช่น ผมเคยช่วยชีวิตแจนตอนอยู่หน่วย / มีรอยแผลเป็นที่หลังจากภารกิจสุดท้าย",
+  pro:"the protagonist's years in the special forces, the last mission that went wrong, coming home to Bangkok broke, his adoptive sister ใบเตย and his ex-girlfriend นิว who now runs a bar in Thonglor, the call from the Siriwong family, rumours about the three heiresses (cold CEO พลอย, actress มิน, party girl แพรว), and the drive through the gates of the Siriwong mansion.",
+  scene:"คุณนายบุษบา receives him in the mansion hall with head of security แจน, lays out the threat letters and the rules; then the three sisters arrive one by one and each reacts to her new bodyguard; end with พลอย telling him coldly that she does not need protection and waiting for his reply.",
+  locs:{mansion:"คฤหาสน์ศิริวงศ์",ballroom:"งานกาลาของตระกูลที่โรงแรม",bar:"บาร์ของนิว ทองหล่อ",rooftop:"รูฟท็อปริมเจ้าพระยา",condo:"คอนโดของพลอย",garden:"ศาลาริมน้ำในคฤหาสน์",shop:"ร้านเพชรของตระกูลศิริวงศ์",clinic:"ห้องหมอในคฤหาสน์",studio:"คอนโดสตูดิโอของมิน",car:"รถคุ้มกันกันกระสุน",bed_sky:"ห้องพักของคุณในเรือนรับรอง",bed_moon:"ห้องนอนพลอย",bed_sea:"บ้านพักตากอากาศริมทะเลของตระกูล",bed_lake:"เซฟเฮาส์บนภูเขา"},
+  cast:[
+   ["lil","พลอย","พลอย",28,"พี่คนโต · ซีอีโอศิริวงศ์ แลนด์","เย็นชา เพอร์เฟกต์ชันนิสต์ เกลียดการถูกตามติด","แบกบริษัทมาตั้งแต่พ่อเสีย ถูกจับคู่ทางธุรกิจกับธีร์ ข้างในเหนื่อยและเหงา",10],
+   ["dao","มิน","มิน",25,"ลูกคนกลาง · นักแสดงและนางแบบดัง","ขี้ยั่ว ช่างประจบ ชอบแกล้งบอดี้การ์ด","มีสตอล์กเกอร์ตามมาหลายปี ทำเป็นไม่กลัวแต่ฝันร้ายทุกคืน",30],
+   ["ja","แพรว","แพรว",23,"น้องคนเล็ก · นักศึกษาปีสุดท้ายสายปาร์ตี้","ดื้อ ร่าเริง ชอบหนีออกไปเที่ยวกลางคืน","เคยถูกลักพาตัวตอนเด็กแต่จำอะไรไม่ได้ ไม่มีใครในบ้านยอมเล่าให้ฟัง",25],
+   ["rose","แจน","แจน",31,"หัวหน้าทีมรักษาความปลอดภัยของตระกูล","เข้ม เป๊ะ ไม่ไว้ใจคนใหม่ เป็นหัวหน้าตรงของคุณ","อดีตตำรวจหญิงหน่วยคอมมานโด ลาออกเพราะเรื่องที่ไม่ยอมพูดถึง",15],
+   ["taem","หมอเฟย์","เฟย์",30,"แพทย์ประจำตระกูล","อ่อนโยน ช่างสังเกต เป็นคนทำแผลให้คุณบ่อย","รู้ความลับเรื่องสุขภาพของคุณนายบุษบาและเรื่องในอดีตของแพรว",25],
+   ["may","นิว","นิว",27,"เจ้าของบาร์ย่านทองหล่อ · แฟนเก่าของคุณ","ปากจัด เซ็กซี่ ยังตัดใจไม่ขาด","เลิกกับคุณเพราะคุณไปประจำการชายแดนแล้วไม่ติดต่อกลับ",45],
+   ["fern","ใบเตย","เตย",22,"น้องสาวบุญธรรมของคุณ","แสบ ติดพี่ ห่วงพี่ที่ทำงานเสี่ยง","ป้ารับมาเลี้ยงพร้อมคุณตั้งแต่เด็ก ไม่ใช่สายเลือดเดียวกัน",60],
+   ["ya","คุณนายบุษบา","คุณนาย",76,"ประมุขตระกูลศิริวงศ์","เฉียบขาด ใจนักเลง ผู้จ้างคุณมาเอง","มีศัตรูเก่าในวงการธุรกิจหลายคน และมีเหตุผลที่เลือกคุณโดยเฉพาะ",20],
+   ["jeff","ธีร์","ธีร์",30,"คู่หมั้นทางธุรกิจของพลอย","หล่อ สุภาพ มีวาระซ่อนเร้น ไม่ชอบหน้าคุณ","บริษัทของครอบครัวเขากำลังมีปัญหาการเงินแบบเงียบ ๆ",10],
+   ["ek","อาจารย์ปกรณ์","ปกรณ์",32,"อาจารย์มหาวิทยาลัย · ติวเตอร์ส่วนตัวของแพรว","นุ่มนวล เจ้าเสน่ห์ ฟังเก่ง","มีความเชื่อมโยงบางอย่างกับคดีลักพาตัวในอดีต",25]]}),
+ mkStory({id:"penthouse",title:"เพนท์เฮาส์หัวใจว่าง",genre:"นิยายรักคอมเมดี้ดราม่า",elder:"ya",rivals:"เคน",
+  tag:"รักคอมเมดี้ · คุณคือรูมเมตผู้ชายคนเดียว · จีบได้ทุกคน · เรื่องไม่มีวันจบ",
+  blurb:"ห้องว่างสุดท้ายในเพนท์เฮาส์ที่มีแต่สาว ๆ กฎข้อเดียวคือห้ามคบกันเองในบ้าน แล้วใครจะทำตามได้จริง",
+  syn:["คุณเพิ่งย้ายมาทำงานที่กรุงเทพฯ และได้ห้องว่างสุดท้ายในเพนท์เฮาส์แชร์ของ ",["เบล"]," ค่าเช่าถูกจนไม่น่าเชื่อ เพื่อนร่วมบ้านเป็นสาวทั้งหมด และกฎบ้านข้อแรกคือ ",["ห้ามคบกันเองในบ้าน"]," ส่วนหัวหน้าคนใหม่ที่ออฟฟิศ ดันอยู่ตึกเดียวกันอีก"],
+  premise:"ตัวเอก สถาปนิกหนุ่มต่างจังหวัด ได้งานที่บริษัทสถาปนิกใหญ่ในกรุงเทพฯ และเช่าห้องว่างสุดท้ายในเพนท์เฮาส์แชร์บนตึกของป้าศรี เบลเจ้าของห้องเปิดบาร์อยู่ชั้นล่าง ลูกบ้านเป็นผู้หญิงทั้งหมด กฎบ้าน: ห้ามคบกันเองในบ้าน ห้ามพาแฟนมาค้าง ทุกวันศุกร์กินข้าวด้วยกัน",
+  hooks:"กฎห้ามคบกันในบ้าน, คอนเทนต์ของเนยที่ลากคุณไปออกกล้อง, คดีที่กิ๊ฟกำลังสืบ, เวรดึกของหมอแพร, ปายที่พี่สาวห้ามยุ่งกับคุณ, หัวหน้าเอมที่ทำงานกับคุณทั้งวัน, เคนตามง้อเนย, ทริปเที่ยวทะเลและภูเขากับเพื่อนร่วมบ้าน",
+  chapters:["ห้องว่างสุดท้าย","กฎข้อแรก","ทริปหัวหิน","คืนวันศุกร์"],coverLoc:"condo",startLoc:"condo",startTime:"เย็นวันเสาร์ · 18:00",
+  namePh:"เช่น ปุณณ์",traitPh:"เช่น ทำอาหารเก่ง ซื่อ ๆ ขี้เกรงใจ",ideaPh:"เช่น ผมกับเบลเคยเจอกันที่งานแต่งเพื่อน / ผมเคยเป็นนักกีฬาว่ายน้ำ",
+  pro:"the protagonist's small hometown, his dream of becoming an architect, landing a job at a big Bangkok firm, his best friend ต้น who found him the room, the suspiciously cheap rent, his first ride up to the penthouse with his luggage, and the rumours ต้น told him about the women who live there.",
+  scene:"เบล opens the door and gives him a tour while reading the house rules; the housemates (เนย filming, หมอแพร asleep on the sofa after a night shift, กิ๊ฟ eyeing him suspiciously, ปาย just moving in) react to the only man in the house; end with เบล leaning close and asking if he can really keep rule number one.",
+  locs:{condo:"ห้องนั่งเล่นเพนท์เฮาส์",bed_sky:"ห้องนอนของคุณ",bed_moon:"ห้องนอนเบล",studio:"ห้องของเนย",bar:"บาร์ของเบลชั้นล่าง",rooftop:"ดาดฟ้าของตึก",clinic:"ห้องพักแพทย์ที่โรงพยาบาลของหมอแพร",ballroom:"งานเลี้ยงบริษัท",mansion:"บ้านของครอบครัวคุณเอม",garden:"สวนสาธารณะริมน้ำ",shop:"ร้านทองของป้าศรีชั้นล่าง",car:"รถของคุณ",bed_sea:"บ้านพักหัวหิน (ทริปบ้าน)",bed_lake:"วิลล่าเขาใหญ่ (ทริปบ้าน)"},
+  cast:[
+   ["may","เบล","เบล",27,"เจ้าของเพนท์เฮาส์และบาร์ชั้นล่าง","ขี้เล่น ใจใหญ่ ตั้งกฎบ้านเองแต่แหกเองเก่ง","ตั้งกฎห้ามคบกันในบ้านเพราะเคยเจ็บจากรูมเมตเก่า",35],
+   ["dao","เนย","เนย",24,"อินฟลูเอนเซอร์ · ลูกบ้าน","ขี้อ้อน ชอบลากคุณไปออกคอนเทนต์","ยอดฟอลโลว์ขึ้นทุกครั้งที่คุณโผล่ในคลิป",30],
+   ["taem","หมอแพร","แพร",29,"หมอห้องฉุกเฉิน · ลูกบ้าน","เหนื่อยเวรดึก ปากแข็ง ใจอ่อนเวลาคุณทำอาหารให้","ไม่มีเวลาให้ความรักมาหลายปี",20],
+   ["rose","กิ๊ฟ","กิ๊ฟ",30,"สารวัตรสืบสวนหญิง · ลูกบ้าน","เท่ ห้าว จับผิดเก่ง สงสัยคุณตั้งแต่วันแรก","กำลังสืบคดีที่เกี่ยวกับคนในตึก",15],
+   ["ja","ปาย","ปาย",23,"น้องสาวของเบล · ลูกบ้านคนใหม่","ซน ช่างสงสัย ชอบของที่พี่สาวห้าม","เพิ่งเรียนจบและหนีงานที่บ้านมาอยู่กับพี่",25],
+   ["lil","คุณเอม","เอม",28,"หัวหน้าทีมคนใหม่ที่บริษัทของคุณ","เย็นชา เก่ง เข้มงวด แต่ดันอยู่ตึกเดียวกัน","ลูกสาวเจ้าของบริษัทที่ต้องพิสูจน์ตัวเองตลอดเวลา",10],
+   ["fern","มายด์","มายด์",22,"นักศึกษาปีสุดท้าย · ห้องข้าง ๆ","สดใส ขี้เหงา ชอบมาขอยืมของ","อยู่คนเดียวเพราะครอบครัวอยู่ต่างประเทศ",30],
+   ["ya","ป้าศรี","ป้าศรี",75,"เจ้าของตึกและร้านทองชั้นล่าง","ช่างเม้าท์ ใจดี ชอบจับคู่ให้ลูกบ้าน","รู้เรื่องทุกห้องในตึก",40],
+   ["jeff","เคน","เคน",29,"โปรดิวเซอร์ · แฟนเก่าของเนย","หล่อ เจ้าชู้ ตามง้อเนยไม่เลิก","มองคุณเป็นคู่แข่งทันทีที่เห็นในคลิป",10],
+   ["ek","ต้น","ต้น",31,"เพื่อนสนิทของคุณ · ครูมัธยม","ตลก ขี้เชียร์ เป็นที่ปรึกษาความรัก","คนหาห้องนี้ให้คุณ และแอบปิดบางอย่างเกี่ยวกับเบลไว้",60]]}),
+ mkStory({id:"heir",title:"ทายาทลับ",genre:"นิยายรักดราม่าชิงมรดก",elder:"ya",rivals:"ภพ, ปราง and เพลง",
+  tag:"รักดราม่า · คุณคือทายาทลับ · จีบได้ทุกคน · เรื่องไม่มีวันจบ",
+  blurb:"ช่างซ่อมรถธรรมดากลายเป็นหลานแท้คนเดียวของมหาเศรษฐี แต่ต้องอยู่ในคฤหาสน์ที่ทุกคนอยากให้เขาหายไปให้ได้หนึ่งปี",
+  syn:["วันหนึ่งทนายมาที่อู่ซ่อมรถของคุณพร้อมข่าวว่าคุณคือ ",["หลานแท้คนเดียว"]," ของคุณย่าลำดวน เจ้าของเครือห้างทองอัครเดช แต่จะได้มรดกต้อง ",["อยู่ในคฤหาสน์ให้ครบหนึ่งปี"]," กับคนที่เคยคิดว่าทุกอย่างจะเป็นของตัวเอง"],
+  premise:"ตัวเอกเป็นช่างซ่อมรถที่โตมากับแม่ในห้องเช่า วันหนึ่งทนายภพมาบอกว่าเขาคือหลานแท้คนเดียวของคุณย่าลำดวน มหาเศรษฐีเจ้าของเครือห้างทองอัครเดช ตามพินัยกรรม เขาต้องย้ายมาอยู่คฤหาสน์หนึ่งปีและผ่านการทดสอบของคุณย่าก่อนรับมรดก คนในบ้านทุกคนไม่ใช่สายเลือดเดียวกับตัวเอก และหลายคนไม่ยินดี",
+  hooks:"บททดสอบของคุณย่า, ปรางที่ถูกเลี้ยงมาเป็นทายาท, เพลงที่อยากได้ส่วนแบ่ง, พินัยกรรมที่ภพปิดบัง, อดีตของแม่ตัวเอก, แอนแฟนเก่าที่กลัวเงินเปลี่ยนเขา, ทางลับในคฤหาสน์ที่น้ำหวานรู้, งานเปิดตัวทายาท",
+  chapters:["หลานที่ไม่มีใครต้องการ","บททดสอบแรก","คืนเปิดตัวทายาท","พินัยกรรมฉบับจริง"],coverLoc:"shop",startLoc:"mansion",startTime:"เย็นวันอาทิตย์ · 17:30",
+  namePh:"เช่น ภูมิ",traitPh:"เช่น ปากตรง ทำงานหนัก ไม่ชอบคนรวยหยิ่ง",ideaPh:"เช่น แม่ผมเคยทำงานในคฤหาสน์นี้ / ผมมีเพื่อนอู่ที่คอยช่วย",
+  pro:"the protagonist's tough childhood with his mother in a rented room, his garage, his girlfriend-turned-ex แอน who runs a small bar, the day lawyer ภพ walks into the garage, the shock of the inheritance and its one-year condition, saying goodbye to his old life, and the first sight of the Akaradej mansion.",
+  scene:"คุณย่าลำดวน receives him at dinner in the mansion with the household watching: ปราง cold and hostile, ฝน curious, เพลง flirting for advantage, หมอนิด kind, ดา silent behind the matriarch; คุณย่า announces the first test; end with ปราง telling him he will not last a month and waiting for his answer.",
+  locs:{mansion:"คฤหาสน์อัครเดช",garden:"ศาลาริมสระในคฤหาสน์",ballroom:"งานเลี้ยงเปิดตัวทายาท",shop:"ห้างทองอัครเดชสาขาแรก เยาวราช",clinic:"ห้องทำงานหมอนิด",condo:"คอนโดของปราง",studio:"คอนโดของเพลง",bar:"บาร์ของแอน",rooftop:"รูฟท็อปริมเจ้าพระยา",car:"รถประจำตัวที่คุณย่าให้",bed_sky:"ห้องนอนของคุณในคฤหาสน์",bed_moon:"ห้องนอนปราง",bed_sea:"บ้านพักริมทะเลของตระกูล",bed_lake:"วิลล่าบนเขาของคุณย่า"},
+  cast:[
+   ["lil","ปราง","ปราง",28,"หลานบุญธรรมที่ถูกเลี้ยงมาเป็นทายาท","หยิ่ง เก่ง มองคุณเป็นศัตรู","คุณย่ารับมาเลี้ยงตั้งแต่สามขวบ ไม่ใช่สายเลือด ทำงานหนักมาทั้งชีวิตเพื่อตำแหน่งที่คุณเพิ่งเดินเข้ามาเอาไป",5],
+   ["ja","ฝน","ฝน",23,"น้องสาวบุญธรรมของปราง","ร่าเริง ขี้แกล้ง แอบเข้าข้างคุณ","อยากออกไปใช้ชีวิตนอกคฤหาสน์มาตลอด",35],
+   ["dao","เพลง","เพลง",25,"ลูกเลี้ยงของอาสะใภ้ · อินฟลูเอนเซอร์สายหรู","ยั่ว ทะเยอทะยาน อยากได้ส่วนแบ่งมรดก","ใช้ความสวยเป็นอาวุธเพราะไม่เคยมีใครให้อะไรฟรี",20],
+   ["taem","หมอนิด","นิด",30,"แพทย์ประจำตัวคุณย่า","สุขุม ใจดี ปฏิบัติกับคุณเหมือนคนธรรมดา","รู้ว่าคุณย่าเหลือเวลาไม่มาก",30],
+   ["rose","ดา","ดา",31,"หัวหน้าแม่บ้านและผู้คุ้มกันคุณย่า","เงียบ ดุ ภักดี ได้รับคำสั่งให้สอนมารยาทคุณ","รู้จักแม่ของคุณสมัยที่แม่ทำงานในคฤหาสน์",15],
+   ["may","แอน","แอน",27,"เจ้าของบาร์เล็ก ๆ · แฟนเก่าจากชีวิตเดิม","จริงใจ ปากร้าย ห่วงว่าเงินจะเปลี่ยนคุณ","เลิกกับคุณเพราะเรื่องเงิน และยังเก็บแหวนที่คุณให้ไว้",60],
+   ["fern","น้ำหวาน","หวาน",22,"ลูกสาวคนสวนที่โตในคฤหาสน์","สดใส ซื่อ รู้ทางลับทุกซอกในบ้าน","เป็นคนเดียวที่ทักทายคุณด้วยรอยยิ้มจริง ๆ ในวันแรก",40],
+   ["ya","คุณย่าลำดวน","คุณย่า",80,"มหาเศรษฐีเจ้าของเครือห้างทองอัครเดช","ฉลาด ลึกลับ ทดสอบคุณตลอดเวลา","ไล่ลูกชาย (พ่อของคุณ) ออกจากบ้านเมื่อสามสิบปีก่อน และไม่เคยให้อภัยตัวเอง",30],
+   ["jeff","ภพ","ภพ",30,"ทนายประจำตระกูล","เย็นชา รู้พินัยกรรมทั้งหมด","มีผลประโยชน์ซ่อนอยู่ในพินัยกรรมฉบับที่ไม่มีใครเห็น",20],
+   ["ek","อาจารย์ชาติ","ชาติ",33,"ครูสอนมารยาทและธุรกิจที่คุณย่าจ้าง","สุภาพ เข้มงวด เจ้าเสน่ห์","เคยเป็นแฟนของปราง",20]]}),
+ mkStory({id:"rental",title:"แฟนเช่ารายชั่วโมง",genre:"นิยายรักคอมเมดี้ดราม่า",elder:"ya",rivals:"แม็กซ์ and ก้อง",
+  tag:"รักคอมเมดี้ · คุณคือแฟนเช่า · จีบได้ทุกคน · เรื่องไม่มีวันจบ",
+  blurb:"หนี้ท่วมหัวจนต้องสมัครเป็นแฟนเช่าในเอเจนซี่ลับสุดหรู กฎข้อเดียวคือห้ามมีใจให้ลูกค้า",
+  syn:["หนี้ก้อนโตบังคับให้คุณเข้าทำงานที่ ",["Velvet"]," เอเจนซี่แฟนเช่าลับสำหรับลูกค้าระดับสูง งานของคุณคือเป็นแฟนที่สมบูรณ์แบบตามเวลาที่ลูกค้าจ่าย กฎเหล็กของบอสวิวมีข้อเดียว ",["ห้ามมีใจให้ลูกค้า"]," แต่ลูกค้าคนแรกก็ทำให้คุณลืมกฎไปเกือบหมด"],
+  premise:"ตัวเอกติดหนี้ก้อนใหญ่แทนพ่อ จึงสมัครเข้าทำงานที่ Velvet เอเจนซี่แฟนเช่าลับสุดหรู ลูกค้าเป็นผู้หญิงมีฐานะที่ต้องการแฟนชั่วคราวด้วยเหตุผลต่าง ๆ เช่น ไปงานแต่ง ทำคอนเทนต์ ทำให้แฟนเก่าหึง กฎของเอเจนซี่: ห้ามมีใจให้ลูกค้า ห้ามบอกชื่อจริง ห้ามค้างคืนถ้าไม่ได้อยู่ในสัญญา",
+  hooks:"งานแต่งน้องสาวของแอนนา, คอนเทนต์คู่รักของซาร่า, งานคืนสู่เหย้าของหมอกวาง, แผนทำให้ก้องหึงของน้ำฟ้า, แม็กซ์ที่อยากแย่งลูกค้า, จูนที่แอบหึง, อดีตมืดของบอสวิว, หนี้ของพ่อ",
+  chapters:["ลูกค้ารายแรก","กฎข้อเดียว","งานแต่งงานของคนอื่น","สัญญาที่ไม่ได้เขียน"],coverLoc:"bar",startLoc:"condo",startTime:"คืนวันศุกร์ · 21:00",
+  namePh:"เช่น ไนท์ (ชื่อในวงการ)",traitPh:"เช่น ปากหวาน เล่นละครเก่ง ใจจริงขี้เขิน",ideaPh:"เช่น ผมเคยเรียนการแสดง / จูนเป็นคนแนะนำงานนี้ให้ผม",
+  pro:"the protagonist's father's debts landing on him, the loan sharks, his best friend จูน who owns a bar and knows about Velvet, the secret interview with บอสวิว, the training in manners and seduction, his rival แม็กซ์, and the night he receives his first assignment.",
+  scene:"at the Velvet office บอสวิว briefs him on the rules and his first client; the receptionist โบว์ teases him; then he meets his first client คุณหญิงแอนนา, who needs a perfect boyfriend for her sister's wedding next week and tests him coldly; end with แอนนา asking whether he can make her family believe it, and waiting for his answer.",
+  locs:{bar:"บาร์ของจูน",rooftop:"รูฟท็อปที่นัดลูกค้า",ballroom:"งานแต่งงานน้องสาวแอนนา",garden:"ศาลาริมน้ำในงานแต่ง",mansion:"บ้านคุณหญิงแอนนา",condo:"ออฟฟิศลับของเอเจนซี่ Velvet",studio:"คอนโดของซาร่า",clinic:"ห้องทำงานหมอกวาง",shop:"ร้านทองของคุณยายเยาว์ เยาวราช",car:"รถของเอเจนซี่",bed_sky:"ห้องของคุณ",bed_moon:"ห้องนอนแอนนา",bed_sea:"ทริปหัวหินกับลูกค้า",bed_lake:"ทริปเขาใหญ่กับลูกค้า"},
+  relNote:"คุณยายเยาว์ is a regular client who only hires him for company and conversation, never romance.",
+  cast:[
+   ["rose","บอสวิว","วิว",32,"เจ้าของเอเจนซี่ Velvet","เด็ดขาด ฉลาด ฝึกคุณเอง","มีอดีตกับวงการมืดและตั้งกฎห้ามมีใจเพราะเคยพังเพราะความรัก",20],
+   ["lil","คุณหญิงแอนนา","แอนนา",29,"ซีอีโอ · ลูกค้าที่จ้างคุณไปงานแต่งน้องสาว","เย็นชา หยิ่ง ไม่เชื่อความรัก","ถูกครอบครัวกดดันเรื่องแต่งงานจนต้องเช่าแฟน",10],
+   ["dao","ซาร่า","ซาร่า",25,"อินฟลูเอนเซอร์ · ลูกค้าทำคอนเทนต์คู่รัก","ยั่ว สนุก ชอบเล่นเกินบท","คนดูชอบคุณมากจนเธอเริ่มสับสนว่าอะไรคือบท",25],
+   ["taem","หมอกวาง","กวาง",30,"หมอผ่าตัด · ลูกค้าที่จ้างไปงานคืนสู่เหย้า","เรียบร้อย ขี้อาย อยากเอาชนะเพื่อนเก่า","ไม่เคยมีแฟนจริงจังเพราะทุ่มให้งาน",20],
+   ["ja","น้ำฟ้า","ฟ้า",23,"ลูกสาวเศรษฐี · ลูกค้าที่จ้างคุณให้แฟนเก่าหึง","เอาแต่ใจ ขี้อ้อน จริงจังเกินกว่าเกม","ยังรักก้องอยู่ หรือคิดว่ายังรัก",25],
+   ["may","จูน","จูน",27,"เจ้าของบาร์ · เพื่อนสนิทที่รู้ความลับงานคุณ","ปากร้าย ใจดี แอบหึงลูกค้าทุกคน","เป็นคนแนะนำงานนี้ให้คุณและเสียใจนิด ๆ ที่ทำ",50],
+   ["fern","โบว์","โบว์",22,"พนักงานต้อนรับของเอเจนซี่","ร่าเริง ช่างสังเกต ชอบแซวคุณ","เด็กที่บอสวิวช่วยออกมาจากชีวิตลำบาก",35],
+   ["ya","คุณยายเยาว์","คุณยาย",78,"ลูกค้าประจำ · หญิงม่ายเจ้าของร้านทองเยาวราช","อบอุ่น ฉลาด ให้คำปรึกษาชีวิต","จ้างคุณมากินข้าวคุยเป็นเพื่อนเพราะคิดถึงหลานที่อยู่ต่างประเทศ",40],
+   ["jeff","แม็กซ์","แม็กซ์",30,"แฟนเช่าอันดับหนึ่งของเอเจนซี่","หล่อ มั่นใจ เป็นคู่แข่งของคุณ","เคยทำผิดกฎของบอสวิวมาก่อนและรู้ราคาของมัน",15],
+   ["ek","ก้อง","ก้อง",33,"อาจารย์มหาวิทยาลัย · แฟนเก่าของน้ำฟ้า","สุภาพ หึงโหด ไม่ยอมแพ้","รู้ว่าคุณเป็นแฟนเช่าและพร้อมจะเปิดโปง",10]]})
+];
+STORIES.push(...MORE_STORIES);
 let S=STORIES[0],CAST=S.cast,LOCS=S.locs,CHAPTERS=S.chapters,LS=S.saveKey;
 // rename map for saves made before the 2026-12-20 cast change
 const ARR_RENAME={"ข้าวหอม":"เมย์","เมย์":"โรส","มีนา":"แตม","ริน":"เฟิร์น","เฌอแตม":"ดาว","ภาคิน":"เจฟ","ธาวิน":"เอก","พิมพ์ดาว":null};
@@ -609,7 +726,6 @@ function renderLib(){
   STORIES.forEach(st=>{const b=el("button","book");b.type="button";const a=el("div","art");const prev=S;S=st;a.append(locArt(st.locs.find(l=>l.id===st.coverLoc)||st.locs[0]));S=prev;
     const sv=readLS(st.saveKey,null);if(sv&&sv.log&&sv.log.length)a.append(el("span","badge","เล่นค้างไว้ · บทที่ "+(sv.chapter||1)));
     const t=el("div","tx");t.append(el("h3",null,st.title),el("p",null,st.blurb));b.append(a,t);b.onclick=()=>{location.hash=st.id;route()};sh.append(b)});
-  const soon=el("div","book soon");const a=el("div","art");const t=el("div","tx");t.append(el("h3",null,"เรื่องใหม่เร็ว ๆ นี้"),el("p",null,"เรื่องต่อไปจะมาอยู่ตรงนี้"));soon.append(a,t);sh.append(soon);
 }
 function route(){const id=location.hash.slice(1);const st=STORIES.find(x=>x.id===id);if(st){loadStory(st);show("intro")}else show("library")}
 addEventListener("hashchange",()=>{if(!busy)route()});
@@ -643,6 +759,7 @@ function render(){
 function renderTop(){
   const top=CAST.filter(c=>c.lead).map(c=>[c.nick,G.aff[c.name]??c.start]).sort((a,b)=>b[1]-a[1]).slice(0,2);
   $("hv").textContent=top.map(([n,v])=>n+" "+v).join(" · ");
+  $("storyTtl").textContent=S.title;document.title=S.title;
   $("chapLbl").textContent=`บทที่ ${G.chapter} · ${chapT()} · ${G.time||""}`;
   $("send").disabled=busy||!!G.ended;$("draft").disabled=!!G.ended;
 }
