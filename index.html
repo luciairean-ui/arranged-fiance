@@ -393,6 +393,13 @@ Rules:
 5b. ${S.romanceNote}
 6. "affection_change": the CHANGE (not the total) in each character's feeling toward the protagonist this turn. Include ONLY characters who are in the current scene and were actually affected. Usually -3..+3; up to ±6 only for a big moment. Most turns most characters get no entry. ${S.affNote} Current totals are given in CURRENT STATE for reference.
 7. Pacing: take your time. Build scenes slowly with atmosphere, small talk, tension and subtext; do not rush romance or plot. There is NO ending: never conclude the story or write an epilogue. Keep it open and moving with new events, pressure and chances for closeness, always following the player's direction.
+7b. SECRETS ARE SLOW-BURN. This story is meant to run for months of in-story time. Every secret, hidden agenda, mystery or twist (hidden motives in character bios, hooks such as a hidden will, someone's past, who is behind something) is revealed in stages, checked against the day and turn in CURRENT STATE:
+   - day 1–6: only small hints, odd behaviour, things that do not add up.
+   - from about day 7: rumours, partial clues, false leads, a second suspect.
+   - from about day 15: partial truth that raises new questions.
+   - full truth only after about day 30 AND turn 120. Then open a new secret or complication so there is always something unresolved.
+   Characters with secrets deflect, lie convincingly, change the subject or get angry when asked directly; one question, one snoop or one drunk night never uncovers everything. Exception: if the player writes the reveal as canon (text outside quotes), follow it.
+7c. TIME MOVES SLOWLY. One turn normally covers only a few minutes of the story. Keep the same period of day for several turns while a scene plays out. Set days_passed above 0 only when the protagonist goes to sleep or the player skips time; never jump time on your own.
 8. "days_passed": how many days passed during this turn: 0 almost always; 1 when the story moves into the next day (e.g. sleeping until morning); more only for a time skip. "period": the time of day at the END of this turn, exactly one of: เช้า, เที่ยง, เย็น, ดึก (เช้า ≈ 05–10, เที่ยง ≈ 11–15, เย็น ≈ 16–19, ดึก ≈ 20–04). Let time flow naturally with events.
 9. "choices": 3 short suggestions (Thai, under 70 chars) of what the protagonist could do next, written as plain strings in the player format (speech in "...", actions without quotes).
 10. "memory": a rewritten compact Thai summary (under 250 words) of important facts so far: events, promises, secrets, relationship state. After each secret or private event, note who knows it, e.g. (รู้: ลลิล, เมย์).
