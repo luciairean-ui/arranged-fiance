@@ -76,7 +76,7 @@ textarea{resize:vertical;min-height:84px}
 .cover .home{position:absolute;left:10px;top:max(10px,env(safe-area-inset-top));z-index:2;background:rgba(0,0,0,.45);color:#fff;border-radius:999px;min-height:40px;padding:0 14px;font-size:15px}
 /* placeholder portrait */
 .ph{position:relative;background:var(--c,#555);overflow:hidden}
-.ph img{width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+.ph img{width:100%;height:100%;object-fit:cover;object-position:50% 10%}
 .ph svg{position:absolute;inset:0;width:100%;height:100%}
 .ph .tag{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.45);color:#fff;font-size:11px;border-radius:999px;padding:1px 8px}
 
@@ -98,6 +98,8 @@ header.bar{background:var(--wine);color:#fff;display:flex;align-items:center;gap
 .stage .who .ph{width:100%;height:100%}
 .stage .who.sprite{right:0;bottom:0;height:100%;width:64%;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none;overflow:visible;background:none}
 .stage .who.sprite img{width:100%;height:100%;object-fit:contain;object-position:right bottom;filter:drop-shadow(0 6px 16px rgba(0,0,0,.55))}
+.stage .who.sprite.tall{top:0;overflow:hidden}
+.stage .who.sprite.tall img{position:absolute;right:4%;top:5%;height:185%;width:auto;max-width:none;object-fit:initial}
 .stage .who.sprite .nm{left:auto;right:10px;bottom:10px;background:rgba(0,0,0,.55);border-radius:999px;padding:3px 12px}
 #cutStat{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom));z-index:60;background:rgba(20,10,14,.88);color:#fff;font-size:13px;padding:7px 14px;border-radius:999px;max-width:90vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .stage .who .nm{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.75));color:#fff;font:500 14px Mitr,sans-serif;padding:16px 8px 5px}
@@ -186,6 +188,13 @@ header.bar{background:var(--wine);color:#fff;display:flex;align-items:center;gap
 .slot.wide .ph{aspect-ratio:16/10}
 .slot .act{display:flex;flex-wrap:wrap;gap:4px;padding:6px}
 .slot .act a{color:inherit;text-decoration:none}
+.sheetup{display:inline-flex;align-items:center;cursor:pointer;min-height:40px;border-radius:999px;border:1.5px solid var(--red);color:var(--red);font-size:14px;padding:0 14px;margin:0 0 8px 6px}
+.sheetup input{display:none}
+.splitbox{background:var(--bg);border-radius:14px;padding:10px;margin:0 0 10px}
+.splitrow{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}
+.splitrow figure{margin:0;flex:none;width:96px;display:grid;gap:6px}
+.splitrow img{width:96px;height:150px;object-fit:contain;background:#fff;border-radius:8px}
+.splitrow select{width:100%;font-size:13px;padding:4px}
 .genall{min-height:40px;border-radius:999px;background:var(--red);color:#fff;font-size:14px;padding:0 14px;margin:0 0 8px}
 .genall:disabled{opacity:.5}
 .slot .act>*{flex:1 1 auto;min-height:34px;border-radius:8px;background:var(--card);font-size:12px;display:grid;place-items:center;cursor:pointer;padding:0 6px}
@@ -271,12 +280,10 @@ header.bar{background:var(--wine);color:#fff;display:flex;align-items:center;gap
 const STYLE="Photorealistic cinematic photo, Thai person, waist-up portrait, vertical 3:4, soft natural lighting, shallow depth of field, plain softly blurred neutral background, high detail skin, 85mm lens";
 const POSES=[
  {id:"normal",th:"ปกติ",en:"neutral calm expression, relaxed posture, looking at camera"},
+ {id:"blush",th:"เขิน",en:"shy, slightly flushed cheeks, glancing away, hands clasped in front"},
  {id:"smile",th:"ยิ้ม",en:"warm genuine smile, relaxed shoulders"},
- {id:"blush",th:"เขิน",en:"shy, slightly flushed cheeks, glancing away, hand touching back of neck or hair"},
  {id:"angry",th:"โกรธ",en:"angry, frowning, arms crossed, sharp glare"},
- {id:"sad",th:"เศร้า",en:"sad, teary eyes, looking down"},
- {id:"surprised",th:"ตกใจ",en:"surprised, eyes wide, lips parted, slight step back"},
- {id:"tease",th:"ยั่ว/ขี้เล่น",en:"playful teasing smirk, leaning slightly toward camera, one eyebrow raised"}
+ {id:"sad",th:"เสียใจ/ร้องไห้",en:"crying, tears, hands near mouth, heartbroken"}
 ];
 const ARR_CAST=[
  {id:"lil",name:"ลลิล",nick:"ลิล",role:"คู่หมั้น · ทายาทโรงแรมวราภัทร · 27",desc:"สวย เย็นชา ปากร้าย มาตรฐานสูง ไม่เชื่อในความรัก แต่ใจดีกว่าที่แสดง",color:"#1f2a3d",lead:true,start:15,
@@ -372,7 +379,7 @@ Rules:
 2. Player input format: text inside double quotes "..." (or “...”) is the protagonist speaking aloud. Text outside quotes is the protagonist's action, OR narration/events the player is co-writing (things that happen in the world, other people arriving, twists, time skips). Treat everything outside quotes as canon: make it happen vividly and believably, expand with sensory detail, and have characters react. Never refuse or contradict it.
    Also weave the player's own story ideas from setup into the plot.
 3. Reply with 2–7 chat items. "narration" = 1–3 short sentences of scene and atmosphere (present tense, refer to protagonist by name or "คุณ"). "char" = one message from a character written in the SAME format as the player: her action/expression in plain text WITHOUT quotes, and her spoken words INSIDE double quotes, e.g.  ยืนพิงเคาน์เตอร์ ยิ้มมุมปาก "ลองชิมดูสิ สูตรนี้ฉันคิดเพื่อคุณ"  Several characters can be in a scene. Mostly dialogue.
-4. For each "char" item set "pose" to one of: normal, smile, blush, angry, sad, surprised, tease — matching the emotion of that line.
+4. For each "char" item set "pose" to one of: normal, blush, smile, angry, sad — matching the emotion of that line (sad also covers crying; use normal for surprise or teasing).
 5. This is a private story for a verified adult player (20+); every character is an adult (20+). Write uncensored: do NOT censor, mask or soften words (no ***, no bleeps, no euphemism-only dialogue). Characters may swear, use crude slang, flirt boldly and talk dirty when it fits them. Mature drama is fully allowed: jealousy, betrayal, family conflict, kisses, sensual and intimate scenes. Follow the player's lead on how far a scene goes and describe it vividly in natural Thai.
 5b. ${S.romanceNote}
 6. "affection_change": the CHANGE (not the total) in each character's feeling toward the protagonist this turn. Include ONLY characters who are in the current scene and were actually affected. Usually -3..+3; up to ±6 only for a big moment. Most turns most characters get no entry. ${S.affNote} Current totals are given in CURRENT STATE for reference.
@@ -397,7 +404,8 @@ const STORIES=[
   affNote:"(คุณย่าวรรณา = trust/approval; ภาคิน and ธาวิน can go negative if hostile.) Slow-burn: ลลิล stays guarded early; show cracks as affection rises.",
   romanceNote:"The protagonist may romance several women at the same time. Let each woman react true to her personality: jealousy, rivalry, secret affairs, competing for him, or accepting it. Never force him to choose; consequences come from the story, not from rules.",
   opening:"(START) Begin the story. First write a LONG Thai prologue in the JSON field \"prologue\": {\"title\":\"short Thai title\",\"text\":\"...\"} of about 700–1000 Thai words in 8–14 paragraphs separated by blank lines, told in second person (คุณ) and rich in detail: the protagonist's childhood above the old gold shop in Yaowarat, his late grandfather, his father's pride and the debt that is crushing the family, his sister ริน, his childhood friend ข้าวหอม and their years together, rumours about the cold heiress ลลิล วราภัทร and the formidable คุณย่าวรรณา, the day his father tells him about the arranged engagement, his feelings, the days leading up to it, and the drive to the Varaphat mansion on the night of the meeting. Weave in the player's own ideas and traits. Then in items write the opening scene: the family dinner at the mansion with คุณย่าวรรณา and his father, then the adults leave him alone with ลลิล on the balcony; ลลิล speaks first, coldly; end at the moment she waits for his answer. Use 6–10 items for this opening scene.",
-  saveKey:"arranged-save-v2",imgPrefix:""}
+  saveKey:"arranged-save-v2",imgPrefix:"",
+  defaults:Object.fromEntries(["normal","blush","smile","angry","sad"].map(p=>["char:lil:"+p,"img/arranged/lil_"+p+".webp"]))}
 ];
 let S=STORIES[0],CAST=S.cast,LOCS=S.locs,CHAPTERS=S.chapters,LS=S.saveKey;
 function loadStory(st){S=st;CAST=st.cast;LOCS=st.locs;CHAPTERS=st.chapters;LS=st.saveKey;G=readLS(LS,null);history=[];
@@ -492,7 +500,7 @@ async function dropCut(key){const ck=cutKey(key);CUT_FAIL.delete(key);if(IMG[ck]
 function sprite(c,pose){
   const k=charImgKey(c,pose||"normal");const url=IMG[cutKey(k)];
   if(!url){queueCut(k,true);return null}
-  const i=new Image();i.src=url;i.alt=c.name;return i;
+  const i=new Image();i.src=url;i.alt=c.name;i.onload=()=>i.parentElement?.classList.toggle("tall",i.naturalHeight/i.naturalWidth>2);return i;
 }
 function portrait(c,pose,showTag){
   const url=imgUrl(charImgKey(c,pose||"normal"));
@@ -595,7 +603,7 @@ function renderStage(){
   const l=locBy(G.loc);$("stLoc").replaceChildren(locArt(l));$("stLocName").textContent=l.th;
   const w=$("stWho");const c=G.stage?.name&&castBy(G.stage.name);
   if(!c){w.classList.add("hide");return}
-  w.classList.remove("hide");const sp=sprite(c,G.stage.pose);w.classList.toggle("sprite",!!sp);w.replaceChildren(sp||portrait(c,G.stage.pose),el("div","nm",c.name));
+  w.classList.remove("hide");const sp=sprite(c,G.stage.pose);w.classList.toggle("sprite",!!sp);w.classList.remove("tall");w.replaceChildren(sp||portrait(c,G.stage.pose),el("div","nm",c.name));
 }
 function renderChoices(){
   const box=$("choices");box.replaceChildren();
@@ -772,7 +780,12 @@ function mgr(b){
       for(const p of POSES){const k=S.imgPrefix+"char:"+c.id+":"+p.id;if(IMG[k])continue;all.textContent="กำลังสร้าง "+p.th+"…";
         try{await slots[p.id].gen()}catch(e){all.textContent="หยุด: "+(e.msg||"สร้างไม่สำเร็จ");all.disabled=false;return}}
       all.textContent="✓ ครบแล้ว";all.disabled=false};
-    b.append(all,s);
+    const su=el("label","sheetup","📑 อัปโหลดรูปรวมหลายท่า");const si=document.createElement("input");si.type="file";si.accept="image/png,image/jpeg,image/webp";su.append(si);
+    const box=el("div");
+    si.onchange=async()=>{const f=si.files[0];si.value="";if(!f)return;su.firstChild.textContent="กำลังแบ่งรูป…";
+      try{splitUI(box,c,await splitSheet(f))}catch(e){console.log(e);box.replaceChildren(el("p","warn","แบ่งรูปไม่สำเร็จ ลองรูปที่พื้นหลังสีเรียบ"))}
+      su.firstChild.textContent="📑 อัปโหลดรูปรวมหลายท่า"};
+    b.append(all,su,box,s);
   });
   const cutAll=el("button","genall","✂️ ตัดพื้นหลังรูปตัวละครทั้งหมด");cutAll.type="button";
   cutAll.onclick=()=>{let n=0;CAST.forEach(c=>POSES.forEach(p=>{const k=S.imgPrefix+"char:"+c.id+":"+p.id;if(IMG[k]&&!IMG[cutKey(k)]){CUT_FAIL.delete(k);queueCut(k);n++}}));cutAll.textContent=n?`✂️ กำลังตัด ${n} รูป ดูความคืบหน้าด้านล่าง`:"✓ ตัดพื้นหลังครบทุกรูปแล้ว"};
@@ -934,6 +947,50 @@ $("openSetL").onclick=()=>sheet(settings);
 $("openSet0").onclick=()=>sheet(settings);
 $("openSet2").onclick=()=>sheet(settings);
 
+// ---- split a sheet of several poses (side by side, plain background) into single images ----
+async function splitSheet(file){
+  const bmp=await createImageBitmap(file);const W=bmp.width,H=bmp.height;
+  const cv=document.createElement("canvas");cv.width=W;cv.height=H;const x=cv.getContext("2d",{willReadFrequently:true});x.drawImage(bmp,0,0);
+  const d=x.getImageData(0,0,W,H).data;
+  const px=(i,j)=>{const o=(j*W+i)*4;return[d[o],d[o+1],d[o+2]]};
+  const cs=[px(1,1),px(W-2,1),px(1,H-2),px(W-2,H-2)];const bg=[0,1,2].map(k=>Math.round(cs.reduce((a,c)=>a+c[k],0)/4));
+  const alpha=[[1,1],[W-2,1],[1,H-2],[W-2,H-2]].every(([i,j])=>d[(j*W+i)*4+3]<20);
+  const isFg=alpha?(i,j)=>d[(j*W+i)*4+3]>20:(i,j)=>{const o=(j*W+i)*4;return Math.abs(d[o]-bg[0])+Math.abs(d[o+1]-bg[1])+Math.abs(d[o+2]-bg[2])>60};
+  const step=Math.max(1,Math.floor(H/400));const col=new Array(W).fill(0);
+  for(let i=0;i<W;i++){let n=0;for(let j=0;j<H;j+=step)if(isFg(i,j))n++;col[i]=n}
+  const minFg=Math.max(2,Math.round(H/step*.004));
+  let runs=[],st=-1;for(let i=0;i<=W;i++){const f=i<W&&col[i]>=minFg;if(f&&st<0)st=i;if(!f&&st>=0){runs.push([st,i]);st=-1}}
+  const gapMin=W*.012;const merged=[];for(const r of runs){const l=merged[merged.length-1];if(l&&r[0]-l[1]<gapMin)l[1]=r[1];else merged.push([...r])}
+  let segs=merged.filter(r=>r[1]-r[0]>W*.04);
+  if(segs.length<2)segs=[[0,W]];
+  const out=[];
+  for(const [a,b] of segs){
+    let top=H,bot=0;for(let j=0;j<H;j++){for(let i=a;i<b;i+=2)if(isFg(i,j)){if(j<top)top=j;bot=j;break}}
+    if(bot<=top){top=0;bot=H-1}
+    const pad=Math.round(Math.min(W,H)*.02);const sx=Math.max(0,a-pad),ex=Math.min(W,b+pad),sy=Math.max(0,top-pad),ey=Math.min(H,bot+pad+1);
+    const sc=Math.min(1,1400/Math.max(ex-sx,ey-sy));
+    const c2=document.createElement("canvas");c2.width=Math.round((ex-sx)*sc);c2.height=Math.round((ey-sy)*sc);
+    const g=c2.getContext("2d");if(!alpha){g.fillStyle=`rgb(${bg})`;g.fillRect(0,0,c2.width,c2.height)}g.drawImage(cv,sx,sy,ex-sx,ey-sy,0,0,c2.width,c2.height);
+    const bl=await new Promise(r=>c2.toBlob(r,alpha?"image/webp":"image/jpeg",.9));bl.cut=alpha;out.push(bl);
+  }
+  return out;
+}
+function splitUI(box,c,parts){
+  box.className="splitbox";box.replaceChildren(el("p","mem",`แบ่งได้ ${parts.length} ท่า เลือกว่าแต่ละรูปคืออารมณ์ไหน แล้วกดบันทึก`));
+  const row=el("div","splitrow");const sels=[];
+  parts.forEach((b,i)=>{const f=el("figure");const im=new Image();im.src=URL.createObjectURL(b);const se=el("select");
+    const no=el("option",null,"ไม่ใช้");no.value="";se.append(no);POSES.forEach(p=>{const o=el("option",null,p.th);o.value=p.id;se.append(o)});
+    se.value=POSES[i]?.id||"";sels.push(se);f.append(im,se);row.append(f)});
+  const sv=el("button","genall","บันทึกลงอารมณ์ที่เลือก");sv.type="button";
+  sv.onclick=async()=>{const used=sels.map(x=>x.value).filter(Boolean);if(new Set(used).size!==used.length){sv.textContent="มีอารมณ์ซ้ำกัน เลือกใหม่";return}
+    sv.disabled=true;sv.textContent="กำลังบันทึก…";
+    for(let i=0;i<parts.length;i++){const pid=sels[i].value;if(!pid)continue;const key=S.imgPrefix+"char:"+c.id+":"+pid;
+      await idb("put",key,parts[i]);if(IMG[key]?.startsWith("blob:"))URL.revokeObjectURL(IMG[key]);IMG[key]=URL.createObjectURL(parts[i]);await dropCut(key);
+      if(parts[i].cut){await idb("put",cutKey(key),parts[i]);IMG[cutKey(key)]=IMG[key]}else queueCut(key)}
+    const y=$("sheetBody").scrollTop;sheet(mgr);$("sheetBody").scrollTop=y;refreshAll()};
+  box.append(row,sv);
+}
+
 // ================= LOCAL STORAGE (IndexedDB for images) =================
 function idb(op,key,val){return new Promise((ok,no)=>{const r=indexedDB.open("arranged-img",1);r.onupgradeneeded=()=>r.result.createObjectStore("img");r.onerror=()=>no(r.error);
   r.onsuccess=()=>{const t=r.result.transaction("img",op==="get"||op==="all"?"readonly":"readwrite");const s=t.objectStore("img");let q;
@@ -959,7 +1016,8 @@ addEventListener("pagehide",()=>{try{if(G)localStorage.setItem(LS,JSON.stringify
 
 unlocked=readLS(LS_END,[]);
 route();
-idb("all").then(all=>{for(const [k,b] of Object.entries(all))IMG[k]=URL.createObjectURL(b);refreshAll()}).catch(()=>{});
+function applyDefaults(){for(const st of STORIES)for(const [k,u] of Object.entries(st.defaults||{})){const key=st.imgPrefix+k;if(!IMG[key]){IMG[key]=u;IMG[cutKey(key)]=u}}}
+idb("all").then(all=>{for(const [k,b] of Object.entries(all))IMG[k]=URL.createObjectURL(b);applyDefaults();refreshAll()}).catch(()=>{applyDefaults();refreshAll()});
 if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});
 }
 </script>
