@@ -158,6 +158,18 @@ header.bar{background:var(--wine);color:#fff;display:flex;align-items:center;gap
 .track i{display:block;height:100%;background:var(--red)}
 .mem{font-size:14px;color:var(--mute);white-space:pre-wrap}
 
+/* profile */
+.pf-main{aspect-ratio:3/4;max-height:52vh;margin:0 auto 10px;border-radius:18px;overflow:hidden}
+.pf-main .ph{width:100%;height:100%}
+.pf-poses{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}
+.pf-poses button{flex:none;width:54px;border-radius:10px;overflow:hidden;padding:0;border:2px solid transparent}
+.pf-poses button[aria-pressed=true]{border-color:var(--red)}
+.pf-poses .ph{aspect-ratio:3/4}
+.pf-poses span{display:block;font-size:11px;text-align:center}
+.pf h4{font:500 16px Mitr,sans-serif;margin:16px 0 4px;color:var(--red)}
+.pf p{margin:0;white-space:pre-wrap}
+.pf .role{color:var(--mute);font-size:14px;margin:2px 0 8px}
+.rel>div{cursor:pointer}
 /* image manager */
 .mgr h4{font:500 17px Mitr,sans-serif;margin:18px 0 8px}
 .slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,132px),1fr));gap:10px}
@@ -280,6 +292,28 @@ const ARR_CAST=[
  {id:"may",name:"เมย์",nick:"เมย์",role:"หัวหน้าบอดี้การ์ดของคุณย่า · 31",desc:"เท่ เย็นชา ห้าวหาญ ฝีมือต่อสู้ดี ปากแข็งแต่ซื่อสัตย์สุดใจ",color:"#2b2b2b",lead:true,start:15,
   look:"striking athletic Thai woman age 31, sharp pixie-cut black hair, intense eyes, small scar on eyebrow, black tailored pantsuit with open collar, earpiece, leather gloves"},
 ];
+const ARR_PROFILES={
+ lil:{bio:"หลานสาวคนเดียวของคุณย่าวรรณา พ่อแม่เสียชีวิตจากอุบัติเหตุเครื่องบินตอนเธออายุ 12 ปี ถูกเลี้ยงดูให้เป็นทายาทตั้งแต่เด็ก จบการโรงแรมจากสวิตเซอร์แลนด์ กลับมาคุมโรงแรมเรือธงของตระกูลตอนอายุ 24 เคยคบกับภาคินสามปีก่อนเขาจะทิ้งไปในวันที่บริษัทวิกฤต ตั้งแต่นั้นเธอก็สร้างกำแพงสูงรอบตัว",
+  traits:"เย็นชา ปากร้าย ประชดเก่ง ทำงานหนัก ไม่ยอมแพ้ใคร ข้างในเหงาและกลัวถูกทิ้ง",likes:"เปียโนตอนตีสอง, ชาอูหลง, ฝนตก, คนที่พูดตรง",dislikes:"คนประจบ, การถูกสงสาร, งานเลี้ยงสังคม, ดอกกุหลาบ"},
+ kao:{bio:"ลูกสาวร้านข้าวมันไก่ซอยเดียวกับบ้านคุณในเยาวราช โตมาด้วยกันตั้งแต่อนุบาล เคยเป็นคู่หูแกล้งครูมาทั้งชีวิต ลาออกจากงานบริษัทมาเปิดบาร์ Ember ย่านอารีย์ด้วยเงินเก็บทั้งหมด แอบรักคุณมาสิบปี เคยเกือบสารภาพในคืนรับปริญญาแต่ไม่กล้า",
+  traits:"ร่าเริง ขี้แกล้ง ปากไว ใจดี เก่งเรื่องอ่านคน เก็บความรู้สึกตัวเองเก่งที่สุด",likes:"ค็อกเทลสูตรใหม่, เพลงยุค 90, ขี่มอไซค์ตอนดึก, เสียงหัวเราะของคุณ",dislikes:"คนโกหก, ผู้หญิงรวยหยิ่ง ๆ, การถูกมองเป็นแค่เพื่อน"},
+ pakin:{bio:"ผอ.ฝ่าย PR ของโรงแรมวราภัทร อดีตแฟนของลลิลที่จากไปตอนบริษัทวิกฤตเพราะถูกครอบครัวกดดัน กลับมาทำงานที่โรงแรมเพื่อหวังแก้ตัว และไม่พอใจที่คุณโผล่มาเป็นคู่หมั้น",
+  traits:"หล่อ สุภาพ ฉลาด เจ้าแผนการ ยอมรับความผิดไม่เป็น",likes:"ไวน์แดง, ชื่อเสียง, ลลิล",dislikes:"คุณ, การแพ้, ธาวิน"},
+ ya:{bio:"ประมุขตระกูลวราภัทร สร้างเครือโรงแรมจากเกสต์เฮาส์เล็ก ๆ ริมเจ้าพระยา เคยติดหนี้บุญคุณปู่ของคุณตอนลำบากเมื่อห้าสิบปีก่อน เป็นคนเลือกคุณให้หลานสาวเอง และมีเหตุผลที่ยังไม่บอกใคร",
+  traits:"เฉียบขาด ตาแหลม พูดน้อยแต่ทุกคำมีน้ำหนัก ชอบทดสอบคน เคารพความซื่อตรง",likes:"หมากรุกจีน, ชาร้อนตอนเช้า, คนกล้าเถียงอย่างมีเหตุผล",dislikes:"คนขี้ขลาด, คำโกหก, การมาสาย"},
+ rin:{bio:"น้องสาวคนเดียวของคุณ นักศึกษาปีสุดท้ายคณะนิเทศ ทำช่องรีวิวของกินในเยาวราช สนิทกับคุณที่สุดในบ้าน รู้ความลับเรื่องเงินของพ่อบางอย่างที่ยังไม่กล้าบอก",
+  traits:"แสบ ทันคน ปากจัด รักพี่ชายมาก ชอบจับคู่ให้คนอื่น",likes:"ของหวาน, ซีรีส์เกาหลี, แกล้งพี่ชาย",dislikes:"คนที่ทำพี่ชายเสียใจ, การตื่นเช้า"},
+ thawin:{bio:"ลูกพี่ลูกน้องของลลิล รองผู้บริหารเครือโรงแรม เชื่อว่าตัวเองควรเป็นทายาทมากกว่าลลิล กำลังสืบเรื่องสัญญาหมั้นเพื่อหาจุดอ่อน",
+  traits:"สุภาพ ยิ้มเก่ง เจ้าเสน่ห์ เย็นชาข้างใน คิดหลายชั้น",likes:"อำนาจ, สูทตัดพิเศษ, ข้อมูลลับ",dislikes:"ลลิล, การถูกมองข้าม"},
+ taem:{bio:"อินฟลูเอนเซอร์ยอดฟอลโลว์สองล้าน แบรนด์แอมบาสเดอร์ของโรงแรมวราภัทร โตมาจากครอบครัวธรรมดาและไต่เต้าด้วยตัวเอง เห็นคุณครั้งแรกในงานเปิดตัวแล้วตั้งใจจะแย่งมาจากลลิลเพราะสนุก",
+  traits:"สวยแซ่บ มั่นใจ ขี้ยั่ว พูดตรง ชอบความท้าทาย ใจจริงขี้เหงา",likes:"กล้อง, แชมเปญ, ของที่ห้ามแตะ, การเป็นที่สนใจ",dislikes:"ความน่าเบื่อ, คนหยิ่ง, ลลิล"},
+ meena:{bio:"แพทย์ประจำตระกูลวราภัทร ลูกสาวของหมอประจำตระกูลคนเก่า จบแพทย์อันดับหนึ่งของรุ่น เลือกกลับมาดูแลคุณย่าแทนการเป็นหมอโรงพยาบาลใหญ่ รู้ว่าคุณย่าป่วยหนักแต่ถูกสั่งให้ปิดไว้",
+  traits:"สุขุม อ่อนโยน ฉลาด ฟังเก่ง เก็บความรู้สึกเก่ง แอบดื้อเงียบ ๆ",likes:"หนังสือกวี, กาแฟดริป, ต้นไม้ในห้องพักแพทย์",dislikes:"ความรุนแรง, คนไม่ดูแลตัวเอง"},
+ dao:{bio:"นักเปียโนประจำบาร์ Ember เรียนดนตรีคลาสสิกแต่ลาออกกลางคันเพราะที่บ้านล้มละลาย ข้าวหอมรับมาทำงานและดูแลเหมือนน้องสาว แอบหลงคุณตั้งแต่ครั้งแรกที่คุณขอเพลง",
+  traits:"ขี้อาย เรียบร้อย พูดน้อย อ่อนไหว เปิดใจเมื่อไว้ใจ มีมุมกล้าที่ไม่มีใครเคยเห็น",likes:"โชแปง, ดาวบนฟ้า, แมวจร, ขนมไข่",dislikes:"เสียงดัง, คนที่ตะโกน, การถูกเปรียบเทียบ"},
+ may:{bio:"อดีตทหารหญิงหน่วยพิเศษ หัวหน้าบอดี้การ์ดของคุณย่ามาเจ็ดปี ได้รับคำสั่งให้ประกบคุณตลอดเวลาหลังหมั้น ไม่ไว้ใจคุณตั้งแต่แรก",
+  traits:"เท่ เย็นชา ห้าวหาญ ซื่อสัตย์สุดใจ ปากแข็ง แพ้ความอ่อนโยน",likes:"มวยไทย, มอเตอร์ไซค์, ก๋วยเตี๋ยวเรือ, ความเงียบ",dislikes:"คนอ่อนแอที่ไม่ยอมพยายาม, ถูกสั่งให้ใส่กระโปรง"}
+};
 const ARR_LOCS=[
  {id:"mansion",th:"คฤหาสน์วราภัทร",en:"grand Thai-Chinese mansion hall, dark teak wood, red lanterns, round moon-gate window, antique porcelain, warm evening light",c1:"#5a1a14",c2:"#c08a3e"},
  {id:"ballroom",th:"ห้องจัดเลี้ยงโรงแรม",en:"luxury hotel ballroom, crystal chandeliers, gold and cream decor, round tables with white flowers, elegant party lighting",c1:"#3a2a12",c2:"#e8c56a"},
@@ -338,10 +372,11 @@ Rules:
 8. "new_chapter": null almost always. Only for a major new arc (big time skip or turning point, roughly every 20+ turns) give a NEW short Thai chapter title (under 30 chars, no "บทที่" prefix, never the current title).
 9. "choices": 3 short suggestions (Thai, under 70 chars) of what the protagonist could do next, written as plain strings in the player format (speech in "...", actions without quotes).
 10. "memory": a rewritten compact Thai summary (under 250 words) of important facts so far: events, promises, secrets, relationship state.
+10b. "char_notes": only for characters whose relationship or revealed info changed this turn: {"name":"updated Thai note under 50 words: what the protagonist now knows about her and where they stand"}. Otherwise {}.
 11. "location": the current place, one of: ${S.locs.map(l=>l.id+"="+l.th).join(", ")}. "time": short time label like "คืนวันศุกร์ · 21:30".
 
 Return ONLY JSON:
-{"items":[{"type":"narration","text":"..."},{"type":"char","name":"${S.cast[0].name}","pose":"normal","text":"กอดอก เหลือบมอง \"...\""}],"choices":["ยิ้มบาง ๆ \"ขอบคุณนะ\""],"affection_change":{"${S.cast[1].name}":2},"location":"${S.startLoc}","time":"...","new_chapter":null,"memory":"..."}`;
+{"items":[{"type":"narration","text":"..."},{"type":"char","name":"${S.cast[0].name}","pose":"normal","text":"กอดอก เหลือบมอง \"...\""}],"choices":["ยิ้มบาง ๆ \"ขอบคุณนะ\""],"affection_change":{"${S.cast[1].name}":2},"location":"${S.startLoc}","time":"...","new_chapter":null,"memory":"...","char_notes":{}}`;
 
 
 // ================= STORIES =================
@@ -349,7 +384,7 @@ const STORIES=[
  {id:"arranged",title:"คู่หมั้นจัดแจง",tag:"นิยายรักดราม่า · คุณคือพระเอก · จีบได้ 6 สาว · เรื่องไม่มีวันจบ",
   blurb:"ครอบครัวจับคุณหมั้นกับทายาทสาวเย็นชา ทั้งคู่ทำสัญญาแสดงเป็นคู่รักหกเดือน ถ้าหัวใจไม่เผลอเสียก่อน",
   syn:["ธุรกิจร้านทองเก่าแก่ของครอบครัวคุณในเยาวราชกำลังจะล้ม ทางรอดเดียวคือการแต่งงานกับ ",["ลลิล วราภัทร"]," ทายาทสาวเครือโรงแรมหรูที่คุณไม่เคยเจอหน้า เธอเองก็ไม่อยากแต่ง คืนดูตัวทั้งคู่จึงตกลงทำ ",["สัญญาลับ"]," แสดงเป็นคู่รักให้ครอบครัวเห็นหกเดือน แล้วค่อยถอนหมั้น ง่าย ๆ แค่นั้น ถ้าหัวใจไม่เผลอเสียก่อน"],
-  cast:ARR_CAST,locs:ARR_LOCS,bible:ARR_BIBLE,chapters:ARR_CHAPTERS,coverLoc:"mansion",startLoc:"mansion",startTime:"คืนวันเสาร์ · 19:00",
+  cast:ARR_CAST,profiles:ARR_PROFILES,locs:ARR_LOCS,bible:ARR_BIBLE,chapters:ARR_CHAPTERS,coverLoc:"mansion",startLoc:"mansion",startTime:"คืนวันเสาร์ · 19:00",
   hero:"เพศชาย (พระเอก)",namePh:"เช่น ภูผา",traitPh:"เช่น ปากแข็ง หัวการค้า ไม่ยอมใคร",ideaPh:"เช่น ผมกับลิลเคยเจอกันตอนเด็กที่งานวัด / ข้าวหอมแอบเก็บแหวนให้ผมไว้วงหนึ่ง",
   affNote:"(คุณย่าวรรณา = trust/approval; ภาคิน and ธาวิน can go negative if hostile.) Slow-burn: ลลิล stays guarded early; show cracks as affection rises.",
   romanceNote:"The protagonist may romance several women at the same time. Let each woman react true to her personality: jealousy, rivalry, secret affairs, competing for him, or accepting it. Never force him to choose; consequences come from the story, not from rules.",
@@ -411,11 +446,18 @@ function renderIntro(){
   $("noai").classList.toggle("hide",!!CFG.key);
 }
 function charSheet(b,c){
-  b.append(el("h3",null,c.name));
-  b.append(el("p","mem",c.role+"\n"+c.desc));
-  const s=el("div","slots");
-  POSES.forEach(p=>{const d=el("div","slot");d.append(portrait(c,p.id,true));s.append(d)});
-  b.append(s);
+  const P=(S.profiles||{})[c.id]||{};
+  const d=el("div","pf");
+  const main=el("div","pf-main");main.append(portrait(c,"normal"));
+  const strip=el("div","pf-poses");
+  POSES.forEach(p=>{const bt=el("button");bt.type="button";bt.setAttribute("aria-pressed",p.id==="normal");bt.append(portrait(c,p.id),el("span",null,p.th));
+    bt.onclick=()=>{main.replaceChildren(portrait(c,p.id));strip.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===bt))};strip.append(bt)});
+  d.append(main,strip,el("h3",null,c.name+(c.lead?" ♥":"")),el("p","role",c.role));
+  if(G&&G.aff&&c.name in G.aff){const tr=el("div","track");const i=el("i");i.style.width=(G.aff[c.name]||0)+"%";tr.append(i);d.append(el("p","role",(c.id==="ya"?"ความไว้ใจ ":"ความรู้สึกต่อคุณ ")+(G.aff[c.name]||0)+"/100"),tr)}
+  const sec=(h,t)=>{if(t){d.append(el("h4",null,h),el("p",null,t))}};
+  sec("สิ่งที่คุณรู้จากในเรื่อง",G&&G.notes&&G.notes[c.name]);
+  sec("ประวัติ",P.bio||c.desc);sec("นิสัย",P.traits);sec("ชอบ",P.likes);sec("ไม่ชอบ",P.dislikes);
+  b.append(d);
 }
 
 $("setup").addEventListener("submit",e=>{
@@ -535,6 +577,7 @@ ${p.idea?"ไอเดียเรื่องจากผู้เล่น (�
 บทที่ ${G.chapter} (${chapT()}) · ตาที่ ${G.turn+1} · สถานที่: ${locBy(G.loc).th} · เวลา: ${G.time}
 ค่าความสัมพันธ์: ${Object.entries(G.aff).map(([k,v])=>k+" "+v).join(", ")}
 สรุปเรื่องที่ผ่านมา: ${G.memory||"(เพิ่งเริ่มเรื่อง)"}
+บันทึกตัวละคร: ${Object.entries(G.notes||{}).map(([k,v])=>k+": "+v).join(" | ")||"(ยังไม่มี)"}
 
 === RECENT CHAT ===
 ${transcript()||"(ว่าง)"}
@@ -581,6 +624,7 @@ async function turn(input){
     }
     if(ds.length)append({t:"delta",text:"❤️ "+ds.join(" · ")},true);
     if(typeof r.memory==="string"&&r.memory.trim())G.memory=r.memory.trim().slice(0,2000);
+    if(r.char_notes&&typeof r.char_notes==="object"){G.notes=G.notes||{};for(const [k,v] of Object.entries(r.char_notes)){const c=castBy(k);if(c&&typeof v==="string"&&v.trim())G.notes[c.name]=v.trim().slice(0,400)}}
     G.choices=(Array.isArray(r.choices)?r.choices:[]).map(c=>typeof c==="string"?c:c&&c.text).filter(Boolean).slice(0,3).map(c=>String(c).slice(0,120));
     G.turn++;G.updated=Date.now();
     if(G.log.length>260)G.log=G.log.slice(-260);
@@ -604,8 +648,8 @@ addEventListener("keydown",e=>{if(e.key==="Escape")close()});
 function relSheet(b){
   b.append(el("h3",null,"ความสัมพันธ์"));
   const r=el("div","rel");
-  CAST.forEach(c=>{const row=el("div");const a=el("div","av");a.append(portrait(c,"normal"));row.append(a);const t=el("div");t.append(el("b",null,c.name+(c.id==="ya"?" (ความไว้ใจ)":"")));const tr=el("div","track");const i=el("i");i.style.width=(G.aff[c.name]||0)+"%";tr.append(i);t.append(tr);row.append(t,el("span",null,String(G.aff[c.name]||0)));r.append(row)});
-  b.append(r,el("h3",null,"เรื่องที่ผ่านมา"),el("p","mem",G.memory||"ยังไม่มี"));
+  CAST.forEach(c=>{const row=el("div");row.tabIndex=0;row.setAttribute("role","button");row.onclick=()=>sheet(x=>charSheet(x,c));const a=el("div","av");a.append(portrait(c,"normal"));row.append(a);const t=el("div");t.append(el("b",null,c.name+(c.id==="ya"?" (ความไว้ใจ)":"")));const tr=el("div","track");const i=el("i");i.style.width=(G.aff[c.name]||0)+"%";tr.append(i);t.append(tr);row.append(t,el("span",null,String(G.aff[c.name]||0)));r.append(row)});
+  b.append(el("p","role","แตะที่ตัวละครเพื่อดูโปรไฟล์"),r,el("h3",null,"เรื่องที่ผ่านมา"),el("p","mem",G.memory||"ยังไม่มี"));
 }
 $("heart").onclick=()=>sheet(relSheet);
 $("more").onclick=()=>sheet(b=>{
