@@ -104,6 +104,10 @@ header.bar{background:var(--wine);color:#fff;display:flex;align-items:center;gap
 .delta{align-self:center;font-size:13px;color:var(--red);font-weight:600;text-align:center}
 .err{align-self:center;background:var(--card);border:1.5px solid var(--red);border-radius:14px;padding:10px 14px;font-size:14px;text-align:center}
 .err button{color:var(--red);font-weight:600;text-decoration:underline;min-height:32px}
+.pro{background:var(--card);border-radius:20px;padding:20px 18px;margin:6px 0 12px;border-top:4px solid var(--red)}
+.pro small{color:var(--red);font:600 14px Mitr,sans-serif}
+.pro h3{font-size:24px;margin:4px 0 12px}
+.pro p{margin:0 0 12px;white-space:pre-wrap;font-size:16px;line-height:1.75}
 .ending{background:var(--wine);color:#fff;border-radius:20px;padding:22px 18px;text-align:center;margin:12px 0}
 .ending small{color:var(--gold);font-weight:600;letter-spacing:.02em}
 .ending h3{font-size:26px;margin:6px 0 10px;color:#fff}
@@ -301,7 +305,7 @@ Rules:
 5. This is a private story for a verified adult player (20+); every character is an adult (20+). Write uncensored: do NOT censor, mask or soften words (no ***, no bleeps, no euphemism-only dialogue). Characters may swear, use crude slang, flirt boldly and talk dirty when it fits them. Mature drama is fully allowed: jealousy, betrayal, family conflict, kisses, sensual and intimate scenes. Follow the player's lead on how far a scene goes and describe it vividly in natural Thai.
 5b. The protagonist may romance several women at the same time. Let each woman react true to her personality: jealousy, rivalry, secret affairs, competing for him, or accepting it. Never force him to choose; consequences come from the story, not from rules.
 6. "affection_change": the CHANGE (not the total) in each character's feeling toward the protagonist this turn. Include ONLY characters who are in the current scene and were actually affected. Usually -3..+3; up to ±6 only for a big moment. Most turns most characters get no entry. (คุณย่าวรรณา = trust/approval; ภาคิน and ธาวิน can go negative if hostile.) Slow-burn: ลลิล stays guarded early; show cracks as affection rises. Current totals are given in CURRENT STATE for reference.
-7. There is NO ending: never conclude the story or write an epilogue. Keep it open and moving with new events, pressure and chances for closeness, always following the player's direction.
+7. Pacing: take your time. Build scenes slowly with atmosphere, small talk, tension and subtext; do not rush romance or plot. There is NO ending: never conclude the story or write an epilogue. Keep it open and moving with new events, pressure and chances for closeness, always following the player's direction.
 8. "new_chapter": null almost always. Only for a major new arc (big time skip or turning point, roughly every 20+ turns) give a NEW short Thai chapter title (under 30 chars, no "บทที่" prefix, never the current title).
 9. "choices": 3 short suggestions (Thai, under 70 chars) of what the protagonist could do next, written as plain strings in the player format (speech in "...", actions without quotes).
 10. "memory": a rewritten compact Thai summary (under 250 words) of important facts so far: events, promises, secrets, relationship state.
@@ -392,6 +396,7 @@ function itemNode(it){
   if(it.t==="do")return el("div","me act",it.text);
   if(it.t==="delta")return el("div","delta",it.text);
   if(it.t==="end")return endingNode(it);
+  if(it.t==="pro"){const d=el("div","pro");d.append(el("small",null,"บทนำ"),el("h3",null,it.title||"ก่อนคืนดูตัว"));String(it.text).split(/\n\s*\n|\n/).filter(x=>x.trim()).forEach(x=>d.append(el("p",null,x.trim())));return d}
   if(it.t==="char"){
     const m=el("div","msg");const c=castBy(it.name);
     const a=el("div","av");a.append(c?portrait(c,it.pose):silhouette("#6a5a60"));m.append(a);
@@ -474,7 +479,7 @@ ${p.idea?"ไอเดียเรื่องจากผู้เล่น (�
 ${transcript()||"(ว่าง)"}
 
 === PLAYER INPUT ===
-${input?(input.mode?`${input.mode.toUpperCase()}: `:"")+input.text:"(START) เขียนฉากเปิดเรื่อง: คืนดูตัวที่คฤหาสน์วราภัทร โต๊ะดินเนอร์ครอบครัว คุณย่าวรรณาและพ่อของตัวเอกอยู่ด้วย แล้วผู้ใหญ่ปล่อยให้ตัวเอกกับลลิลคุยกันตามลำพังที่ระเบียง ลลิลพูดประโยคแรกแบบเย็นชา จบตรงจังหวะที่เธอรอคำตอบ"}
+${input?(input.mode?`${input.mode.toUpperCase()}: `:"")+input.text:"(START) Begin the story. First write a LONG Thai prologue in the JSON field \"prologue\": {\"title\":\"short Thai title\",\"text\":\"...\"} of about 700–1000 Thai words in 8–14 paragraphs separated by blank lines, told in second person (คุณ) and rich in detail: the protagonist's childhood above the old gold shop in Yaowarat, his late grandfather, his father's pride and the debt that is crushing the family, his sister ริน, his childhood friend ข้าวหอม and their years together, rumours about the cold heiress ลลิล วราภัทร and the formidable คุณย่าวรรณา, the day his father tells him about the arranged engagement, his feelings, the days leading up to it, and the drive to the Varaphat mansion on the night of the meeting. Weave in the player's own ideas and traits. Then in items write the opening scene: the family dinner at the mansion with คุณย่าวรรณา and his father, then the adults leave him alone with ลลิล on the balcony; ลลิล speaks first, coldly; end at the moment she waits for his answer. Use 6–10 items for this opening scene."}
 
 Return only the JSON.`;
 }
@@ -490,7 +495,8 @@ async function turn(input){
     const r=await gemini(buildPrompt(input));
     untype();
     const items=Array.isArray(r?.items)?r.items:[];
-    if(!items.length)throw{message:"empty"};
+    if(!items.length&&!r.prologue)throw{message:"empty"};
+    if(r.prologue&&r.prologue.text){append({t:"pro",title:String(r.prologue.title||"").slice(0,60),text:String(r.prologue.text).slice(0,12000)},true);await wait(600)}
     if(typeof r.location==="string"&&LOCS.some(l=>l.id===r.location)&&r.location!==G.loc){G.loc=r.location;renderStage()}
     if(typeof r.time==="string"&&r.time.trim())G.time=r.time.trim().slice(0,40);
     if(typeof r.new_chapter==="string"){const nt=r.new_chapter.replace(/^\s*บทที่\s*\d+\s*[·:.\-]?\s*/,"").trim().slice(0,40);
@@ -505,6 +511,7 @@ async function turn(input){
       } else append({t:"nar",text},true);
       await wait(Math.min(1500,380+text.length*12));
     }
+    if(r.prologue&&r.prologue.text)setTimeout(()=>$("feed").querySelector(".pro")?.scrollIntoView({block:"start"}),50);
     const ds=[];
     const ac=r.affection_change||r.affection;
     if(ac&&typeof ac==="object")for(const [k,v] of Object.entries(ac)){
