@@ -396,7 +396,7 @@ Rules:
 2. Player input format: text inside double quotes "..." (or “...”) is the protagonist speaking aloud. Text outside quotes is the protagonist's action, OR narration/events the player is co-writing (things that happen in the world, other people arriving, twists, time skips). Treat everything outside quotes as canon: make it happen vividly and believably, expand with sensory detail, and have characters react. Never refuse or contradict it.
    Also weave the player's own story ideas from setup into the plot.
 3. Reply with 2–7 chat items. "narration" = 1–3 short sentences of scene and atmosphere (present tense, refer to protagonist by name or "คุณ"). "char" = one message from a character written in the SAME format as the player: her action/expression in plain text WITHOUT quotes, and her spoken words INSIDE double quotes, e.g.  ยืนพิงเคาน์เตอร์ ยิ้มมุมปาก "ลองชิมดูสิ สูตรนี้ฉันคิดเพื่อคุณ"  Several characters can be in a scene. Mostly dialogue.
-3b. DOCUMENTS & SCREENS: whenever the protagonist reads, opens or looks at a document, letter, contract, bank statement, report, note, photo, phone screen, chat, email or file, add an item {"type":"doc","title":"short Thai name of it","text":"..."} that shows what he actually sees: what it is, who it is from/to, dates, names, amounts and the key lines, then a 1–2 sentence plain summary of what it means (start that summary with "สรุป:"). Use line breaks. If the story still hides a secret (7b), the document may be partial (torn, redacted, coded, names cut off), but describe clearly what is visible. Never just say "he sees the names and numbers" without showing them.
+3b. DOCUMENTS & SCREENS: ONLY when the PLAYER INPUT itself says the protagonist reads, opens or looks at something (e.g. หยิบเอกสารขึ้นมาดู, เปิดข้อความที่…ส่งมา, อ่านจดหมาย). If someone just hands or sends him a document/message, only say that it was handed/sent and stop; do NOT reveal its content until the player opens it. When the player does open/read a document, letter, contract, bank statement, report, note, photo, phone screen, chat, email or file, add an item {"type":"doc","title":"short Thai name of it","text":"..."} that shows what he actually sees: what it is, who it is from/to, dates, names, amounts and the key lines, then a 1–2 sentence plain summary of what it means (start that summary with "สรุป:"). Use line breaks. If the story still hides a secret (7b), the document may be partial (torn, redacted, coded, names cut off), but describe clearly what is visible. Never just say "he sees the names and numbers" without showing them.
 4. For each "char" item set "pose" to one of: normal, blush, smile, angry, sad — matching the emotion of that line (sad also covers crying; use normal for surprise or teasing).
 5. This is a private story for a verified adult player (20+); every character is an adult (20+). Write uncensored: do NOT censor, mask or soften words (no ***, no bleeps, no euphemism-only dialogue). Characters may swear, use crude slang, flirt boldly and talk dirty when it fits them. Mature drama is fully allowed: jealousy, betrayal, family conflict, kisses, sensual and intimate scenes. Follow the player's lead on how far a scene goes and describe it vividly in natural Thai.
 5b. ${S.romanceNote}
@@ -917,6 +917,7 @@ function send(text){stopSpeak();
 }
 
 // ================= AI =================
+const READ_RE=/ดู|อ่าน|เปิด|หยิบ|ตรวจ|พลิก|เช็[คก]|ส่อง|ไล่|สแกน|ค้น|เปิดอ่าน|กดดู/;
 const SECRET_RE=/แอบ|ลับ ?ๆ|อย่างลับ|เป็นความลับ|กระซิบ|ส่งข้อความ|ส่งไลน์|ไลน์หา|ทักแชท|แชทหา|ส่งแชท|โทรหา|โทรศัพท์หา|อีเมล|ไม่ให้(ใคร|ใคร ๆ|คนอื่น|เธอ|เขา).{0,10}รู้|ซ่อน|ลอบ/;
 function transcript(){
   return G.log.filter(x=>!["delta","end"].includes(x.t)).slice(-28).map(x=>{
@@ -1014,6 +1015,7 @@ async function turn(input){
         const name=String(it.name||"?").slice(0,24);const pose=POSES.some(p=>p.id===it.pose)?it.pose:"normal";
         const ci={t:"char",name,pose,text};append(ci,true);if(TTS.auto)speakItem(ci,null,true);
         if(castBy(name)){G.stage={name:castBy(name).name,pose};renderStage()}
+      } else if(it.type==="doc"&&!(input&&READ_RE.test(input.text))){continue
       } else if(it.type==="doc"){const di={t:"doc",title:String(it.title||"เอกสาร").slice(0,80),text:text.slice(0,1500)};append(di,true);if(TTS.auto)speakItem(di,null,true)
       } else {const ni={t:"nar",text};append(ni,true);if(TTS.auto)speakItem(ni,null,true)}
       await wait(Math.min(900,250+text.length*6));
