@@ -212,7 +212,7 @@ header.bar{background:var(--wine);color:#fff;display:flex;align-items:center;gap
   <div class="wrap">
     <div id="noai0" class="warn hide">ยังไม่ได้ใส่ Gemini API key · <button type="button" id="openSet0" style="color:var(--red);font-weight:600;text-decoration:underline;min-height:32px">ตั้งค่าเลย</button></div>
     <div class="shelf" id="shelf"></div>
-    <div class="row" style="margin-top:18px"><button class="btn alt" id="openSetL" type="button">⚙️ ตั้งค่า AI</button></div>
+    <div class="row" style="margin-top:18px"><button class="btn alt" id="openSetL" type="button">⚙️ ตั้งค่า AI</button><button class="btn alt hide" id="cloudBtn" type="button">☁️ ซิงก์เซฟ</button></div>
   </div>
 </section>
 
@@ -842,12 +842,14 @@ $("stageBtn").onclick=()=>{const s=$("stage");s.classList.toggle("min");$("stage
 function show(v){if(typeof stopSpeak==="function")stopSpeak();ui.view=v;$("library").classList.toggle("hide",v!=="library");$("intro").classList.toggle("hide",v!=="intro");$("chat").classList.toggle("hide",v!=="chat");if(v==="intro")renderIntro();else if(v==="library")renderLib();else scrollEnd();scrollTo(0,0);snap()}
 function renderLib(){
   $("noai0").classList.toggle("hide",!!CFG.key);
+  $("cloudBtn").classList.toggle("hide",!CLOUD_PROJECT);$("cloudBtn").textContent=cloudId()?"☁️ ซิงก์อยู่ · "+cloudId():"☁️ เข้าสู่ระบบเพื่อซิงก์เซฟ";
   const sh=$("shelf");sh.replaceChildren();
   STORIES.forEach(st=>{const b=el("button","book");b.type="button";const a=el("div","art");const prev=S;S=st;a.append(locArt(st.locs.find(l=>l.id===st.coverLoc)||st.locs[0]));S=prev;
     const sv=readLS(st.saveKey,null);if(sv&&sv.log&&sv.log.length)a.append(el("span","badge","เล่นค้างไว้ · วันที่ "+(sv.day||1)));
     const t=el("div","tx");t.append(el("h3",null,st.title),el("p",null,st.blurb));b.append(a,t);b.onclick=()=>{location.hash=st.id;route()};sh.append(b)});
 }
-function route(){$("sheet").classList.add("hide");const id=location.hash.slice(1);const st=STORIES.find(x=>x.id===id);if(st){loadStory(st);show("intro")}else show("library")}
+async function route(){$("sheet").classList.add("hide");const id=location.hash.slice(1);const st=STORIES.find(x=>x.id===id);
+  if(st){if(cloudOn()){await cloudSync(st);if(location.hash.slice(1)!==id)return}loadStory(st);show("intro")}else show("library")}
 addEventListener("hashchange",()=>{if(!busy)route()});
 
 // ================= CHAT =================
@@ -1296,6 +1298,7 @@ function ttsSettings(b){
 }
 $("openSet").onclick=()=>sheet(settings);
 $("openSetL").onclick=()=>sheet(settings);
+$("cloudBtn").onclick=()=>sheet(cloudSheet);
 $("openSet0").onclick=()=>sheet(settings);
 $("openSet2").onclick=()=>sheet(settings);
 
@@ -1359,7 +1362,53 @@ async function shrink(file){
 let saveT=0;
 function save(clear){
   clearTimeout(saveT);
-  saveT=setTimeout(()=>{try{clear?localStorage.removeItem(LS):localStorage.setItem(LS,JSON.stringify(G))}catch{}},clear?0:300);
+  if(!clear&&G)G.updated=Date.now();
+  const key=LS,g=clear?null:G;
+  saveT=setTimeout(()=>{try{clear?localStorage.removeItem(key):localStorage.setItem(key,JSON.stringify(g))}catch{}},clear?0:300);
+  cloudQueue(key,g);
+}
+// ================= CLOUD SAVE (login with an ID only; Firestore REST, no password) =================
+const CLOUD_PROJECT="";   // Firebase project id; cloud sync is hidden until this is set
+const cloudId=()=>localStorage.getItem("cloud-id")||"";
+const cloudOn=()=>!!CLOUD_PROJECT&&!!cloudId();
+const cloudUrl=(sk,id=cloudId())=>`https://firestore.googleapis.com/v1/projects/${CLOUD_PROJECT}/databases/(default)/documents/saves/${encodeURIComponent(id+"__"+sk)}`;
+async function cloudGet(sk,id){const r=await fetch(cloudUrl(sk,id));if(r.status===404)return null;if(!r.ok)throw new Error("cloud "+r.status);
+  const f=(await r.json()).fields||{};return{updated:+(f.updated?.integerValue||0),g:JSON.parse(f.data?.stringValue||"null")}}
+async function cloudPut(sk,g,id){const body={fields:{data:{stringValue:JSON.stringify(g)},updated:{integerValue:String(g?.updated||Date.now())}}};
+  const r=await fetch(cloudUrl(sk,id),{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});if(!r.ok)throw new Error("cloud "+r.status)}
+const cloudT={};let cloudErr=false;
+function cloudQueue(sk,g){if(!cloudOn())return;clearTimeout(cloudT[sk]);const snap=g?JSON.parse(JSON.stringify(g)):{updated:Date.now(),cleared:true};
+  cloudT[sk]=setTimeout(()=>cloudPut(sk,snap).then(()=>{cloudErr=false}).catch(()=>{if(!cloudErr){cloudErr=true;toast("☁️ ซิงก์เซฟไม่สำเร็จ จะลองใหม่ตอนเซฟครั้งถัดไป")}}),2000)}
+// bring this device up to date with the cloud for one story (newest wins)
+async function cloudSync(st){if(!cloudOn())return;
+  const local=readLS(st.saveKey,null);let c=null;
+  try{c=await Promise.race([cloudGet(st.saveKey),new Promise((_,j)=>setTimeout(()=>j(new Error("timeout")),5000))])}catch(_){return}
+  const lu=local?.updated||0;
+  if(c&&c.updated>lu){try{if(!c.g||c.g.cleared)localStorage.removeItem(st.saveKey);else localStorage.setItem(st.saveKey,JSON.stringify(c.g))}catch(_){}}
+  else if(local&&local.log&&lu>(c?.updated||0)){try{await cloudPut(st.saveKey,local)}catch(_){}}
+}
+function cloudSheet(b){
+  const id=cloudId();
+  b.append(el("h3",null,"☁️ ซิงก์เซฟระหว่างเครื่อง"));
+  if(id){
+    b.append(el("p",null,"เข้าสู่ระบบด้วยไอดี: "+id),el("p",null,"เซฟทุกเรื่องจะซิงก์อัตโนมัติ เปิดเว็บที่เครื่องอื่นแล้วใส่ไอดีเดียวกันก็เล่นต่อได้เลย (API key และรูปที่อัปโหลดไม่ซิงก์)"));
+    const col=el("div");col.style.cssText="display:flex;flex-direction:column;gap:8px;margin-top:10px";
+    const s1=el("button","btn","🔄 ซิงก์ตอนนี้");s1.type="button";s1.onclick=async()=>{s1.textContent="กำลังซิงก์…";for(const st of STORIES)await cloudSync(st);s1.textContent="ซิงก์แล้ว ✓";renderLib()};
+    const o=el("button","btn alt","ออกจากระบบ (เซฟในเครื่องนี้ยังอยู่)");o.type="button";o.onclick=()=>{localStorage.removeItem("cloud-id");close();renderLib()};
+    const n=el("button","btn alt","ปิด");n.type="button";n.onclick=close;col.append(s1,o,n);b.append(col);return;
+  }
+  b.append(el("p",null,"ใส่ไอดีของคุณ ใช้ไอดีเดียวกันทุกเครื่องเพื่อให้เซฟตามกัน ไม่ต้องมีรหัสผ่าน"),
+    el("p","warn","ไอดีคือกุญแจเซฟ ใครรู้ไอดีก็เปิดเซฟของคุณได้ ตั้งให้ยาวและเดายาก เช่น chin-ruby-7319 อย่าใช้ชื่อเล่นหรือเบอร์โทร"));
+  const inp=document.createElement("input");inp.type="text";inp.maxLength=40;inp.placeholder="เช่น chin-ruby-7319";inp.autocomplete="off";inp.style.width="100%";
+  const msg=el("p","warn","");msg.classList.add("hide");
+  const go=el("button","btn","เข้าสู่ระบบและซิงก์");go.type="button";
+  go.onclick=async()=>{const v=inp.value.trim().toLowerCase();
+    if(!/^[a-z0-9ก-๙._-]{8,40}$/.test(v)){msg.textContent="ไอดีต้องยาว 8–40 ตัว ใช้ตัวอักษร ตัวเลข - _ . ได้ ห้ามเว้นวรรค";msg.classList.remove("hide");return}
+    go.disabled=true;go.textContent="กำลังซิงก์…";localStorage.setItem("cloud-id",v);
+    try{await cloudGet(STORIES[0].saveKey)}catch(_){localStorage.removeItem("cloud-id");go.disabled=false;go.textContent="เข้าสู่ระบบและซิงก์";msg.textContent="ต่อเซิร์ฟเวอร์เซฟไม่ได้ ลองใหม่อีกครั้ง";msg.classList.remove("hide");return}
+    for(const st of STORIES)await cloudSync(st);close();renderLib();toast&&0};
+  const n=el("button","btn alt","ยกเลิก");n.type="button";n.onclick=close;
+  const col=el("div");col.style.cssText="display:flex;flex-direction:column;gap:8px;margin-top:10px";col.append(inp,msg,go,n);b.append(col);
 }
 function saveEndings(){try{localStorage.setItem(LS_END,JSON.stringify(unlocked))}catch{}}
 function snap(){}
