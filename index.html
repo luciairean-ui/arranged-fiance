@@ -90,7 +90,7 @@ header.bar{background:var(--wine);color:#fff;display:flex;align-items:center;gap
 .ttl b{font-family:Mitr,sans-serif;font-weight:500;display:block;line-height:1.2}
 .ttl small{color:#f3c9cf;font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .heart{display:flex;align-items:center;gap:6px;font-size:13px;background:rgba(255,255,255,.12);padding:6px 10px;border-radius:999px;white-space:nowrap;color:#fff;min-height:36px}
-.stage{position:relative;height:clamp(170px,32vh,320px);background:#2a1a1f;overflow:hidden;flex:none;transition:height .3s}
+.stage{position:relative;height:clamp(140px,24vh,230px);background:#2a1a1f;overflow:hidden;flex:none;transition:height .3s}
 .stage.min{height:0}
 .stage .loc{position:absolute;inset:0}
 .stage .loc img,.stage .loc svg{width:100%;height:100%;object-fit:cover}
@@ -100,7 +100,7 @@ header.bar{background:var(--wine);color:#fff;display:flex;align-items:center;gap
 .stage .who.sprite{right:0;bottom:0;height:100%;width:64%;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none;overflow:visible;background:none}
 .stage .who.sprite img{width:100%;height:100%;object-fit:contain;object-position:right bottom;filter:drop-shadow(0 6px 16px rgba(0,0,0,.55))}
 .stage .who.sprite.tall{top:0;overflow:hidden}
-.stage .who.sprite.tall img{position:absolute;right:4%;top:4%;height:205%;width:auto;max-width:none;object-fit:initial}
+.stage .who.sprite.tall img{position:absolute;right:4%;top:5%;height:140%;width:auto;max-width:none;object-fit:initial}
 .stage .who.sprite .nm{left:auto;right:10px;bottom:10px;background:rgba(0,0,0,.55);border-radius:999px;padding:3px 12px}
 #cutStat{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom));z-index:60;background:rgba(20,10,14,.88);color:#fff;font-size:13px;padding:7px 14px;border-radius:999px;max-width:90vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .stage .who .nm{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.75));color:#fff;font:500 14px Mitr,sans-serif;padding:16px 8px 5px}
