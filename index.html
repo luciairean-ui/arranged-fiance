@@ -956,7 +956,7 @@ Return only the JSON.`;
 }
 let typeTimer=null,typeNote="";
 function typing(){const m=el("div","msg");m.id="typing";const a=el("div","av");a.append(silhouette("#6a5a60"));m.append(a);const b=el("div","bub typing");b.append(el("i"),el("i"),el("i"));const sec=el("small","tsec","");sec.style.cssText="margin-left:8px;opacity:.6;font-size:12px";b.append(sec);m.append(b);$("feed").append(m);scrollEnd();
-  const t0=Date.now();clearInterval(typeTimer);typeTimer=setInterval(()=>{const s=Math.round((Date.now()-t0)/1000);sec.textContent=(s>=5?s+" วิ":"")+(typeNote?" · "+typeNote:"")},1000)}
+  const t0=Date.now();clearInterval(typeTimer);typeTimer=setInterval(()=>{const s=Math.round((Date.now()-t0)/1000);},1000)}
 function untype(){clearInterval(typeTimer);$("typing")?.remove()}
 function setBusy(b){busy=b;renderTop();renderChoices()}
 const wait=ms=>new Promise(r=>setTimeout(r,matchMedia("(prefers-reduced-motion:reduce)").matches?0:ms));
@@ -1204,7 +1204,7 @@ async function gemini(prompt){
   for(const model of queue.slice(0,6)){
     if(Date.now()-t0>90000)break;
     if(model!==first)typeNote="ลองโมเดลสำรอง "+model;
-    try{const r=await geminiOnce(prompt,model);if(model!==first)toast("ใช้โมเดลสำรอง "+model+" เพราะ "+first+" ไม่ว่าง");return r}
+    try{const r=await geminiOnce(prompt,model);return r}
     catch(e){last=e;if(!e.retry)throw e;
       coolSet(model,e.code===429?60*60*1000:e.code===404?7*24*3600*1000:5*60*1000)}
   }
