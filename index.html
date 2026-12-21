@@ -655,6 +655,7 @@ function migrateArr(g){
   g.castV=2;return g;
 }
 function loadStory(st){S=st;CAST=st.cast;LOCS=st.locs;CHAPTERS=st.chapters;LS=st.saveKey;G=readLS(LS,null);if(st.id==="arranged")G=migrateArr(G);if(G){G.aff=G.aff||{};CAST.forEach(c=>{if(!(c.name in G.aff))G.aff[c.name]=c.start})}history=[];
+  $("setup").reset();if(!G||!G.log||!G.log.length)fillHero(readLS(st.saveKey+"-hero",null));
   $("pname").placeholder=st.namePh;$("ptrait").placeholder=st.traitPh;$("pidea").placeholder=st.ideaPh;
   $("sTitle").textContent=st.title;$("sTag").textContent=st.tag;
   const syn=$("sSyn");syn.replaceChildren(...st.syn.map(x=>Array.isArray(x)?el("b",null,x[0]):document.createTextNode(x)));
@@ -809,15 +810,20 @@ function charSheet(b,c){
   b.append(d);
 }
 
+var keepPro=null;
+function fillHero(p){if(!p)return;$("pname").value=p.name||"";$("ppron").value=p.pron||"ผม";$("ptrait").value=p.trait||"";$("pidea").value=p.idea||""}
 $("setup").addEventListener("submit",e=>{
   e.preventDefault();
   const name=$("pname").value.trim();if(!name)return;
   G={v:1,p:{name,pron:$("ppron").value,trait:$("ptrait").value.trim(),idea:$("pidea").value.trim()},
      castV:2,log:[],aff:Object.fromEntries(CAST.map(c=>[c.name,c.start])),loc:S.startLoc,time:S.startTime,chapter:1,chapTitle:CHAPTERS[0],day:1,memory:"",choices:[],turn:0,ended:null,stage:{name:null,pose:"normal"},updated:Date.now()};
   history=[];
+  try{localStorage.setItem(LS+"-hero",JSON.stringify(G.p))}catch(_){}
   $("setup").reset();
   show("chat");render();
-  G.log.push({t:"chap",text:"วันที่ 1"});render();
+  G.log.push({t:"chap",text:"วันที่ 1"});
+  if(keepPro&&keepPro.text){G.log.push({...keepPro})}
+  keepPro=null;render();
   turn(null);
 });
 $("resume").onclick=()=>{if(G){show("chat");render();if(G.log.length<=1&&!busy)turn(null)}};
@@ -935,7 +941,7 @@ KNOWS (สิ่งที่แต่ละคนรู้ คนที่ไม
 ${transcript()||"(ว่าง)"}
 
 === PLAYER INPUT ===
-${input?(SECRET_RE.test(input.text)?"[ลับ: คนอื่นในฉากไม่เห็นและไม่รู้ ยกเว้นคนที่ตัวเอกติดต่อด้วย] ":"")+(input.mode?`${input.mode.toUpperCase()}: `:"")+input.text:S.opening}
+${!input&&G.log.some(x=>x.t==="pro")?"THE PROLOGUE IS ALREADY WRITTEN (below). Do NOT return a \"prologue\" field. Treat it as canon and write ONLY the opening scene items that follow it.\nPROLOGUE: "+G.log.find(x=>x.t==="pro").text+"\n\n":""}${input?(SECRET_RE.test(input.text)?"[ลับ: คนอื่นในฉากไม่เห็นและไม่รู้ ยกเว้นคนที่ตัวเอกติดต่อด้วย] ":"")+(input.mode?`${input.mode.toUpperCase()}: `:"")+input.text:S.opening}
 
 Return only the JSON.`;
 }
@@ -952,6 +958,7 @@ async function turn(input){
     untype();
     const items=Array.isArray(r?.items)?r.items:[];
     if(!items.length&&!r.prologue)throw{message:"empty"};
+    if(r.prologue&&G.log.some(x=>x.t==="pro"))r.prologue=null;
     if(r.prologue&&r.prologue.text){const pi={t:"pro",title:String(r.prologue.title||"").slice(0,60),text:String(r.prologue.text).slice(0,12000)};append(pi,true);if(TTS.auto)speakItem(pi,null,true);await wait(600)}
     if(typeof r.location==="string"&&LOCS.some(l=>l.id===r.location)&&r.location!==G.loc){G.loc=r.location;renderStage()}
     if(typeof r.time==="string"&&r.time.trim())G.time=r.time.trim().slice(0,40);
@@ -1023,9 +1030,13 @@ $("more").onclick=()=>sheet(b=>{
   b.append(m);
 });
 function confirmReset(b){
-  b.replaceChildren(el("h3",null,"เริ่มเรื่องใหม่?"),el("p",null,"เรื่องที่เล่นอยู่จะถูกลบ"));
-  const m=el("div","row");const y=el("button","btn","ลบและเริ่มใหม่");const n=el("button","btn alt","ยกเลิก");
-  y.type=n.type="button";y.onclick=()=>{close();G=null;history=[];save(true);show("intro");setTimeout(()=>$("setup").scrollIntoView({behavior:"smooth"}),80)};n.onclick=close;m.append(n,y);b.append(m);
+  const old=G;const pro=old&&old.log.find(x=>x.t==="pro");
+  b.replaceChildren(el("h3",null,"เริ่มเรื่องใหม่?"),el("p",null,"เรื่องที่เล่นอยู่จะถูกลบ ข้อมูลตัวเอก (ชื่อ นิสัย ไอเดีย) จะถูกกรอกไว้ให้เหมือนเดิม แก้ได้ก่อนกดเริ่ม"));
+  const go=k=>{close();keepPro=k?pro:null;G=null;history=[];save(true);show("intro");fillHero(old&&old.p);setTimeout(()=>$("setup").scrollIntoView({behavior:"smooth"}),80)};
+  const col=el("div");col.style.cssText="display:flex;flex-direction:column;gap:8px;margin-top:10px";
+  if(pro){const k=el("button","btn","เริ่มใหม่ ใช้ภูมิหลังและบทนำเดิม");k.type="button";k.onclick=()=>go(true);col.append(k)}
+  const y=el("button","btn"+(pro?" alt":""),pro?"เริ่มใหม่ ให้ AI แต่งภูมิหลังใหม่":"ลบและเริ่มใหม่");y.type="button";y.onclick=()=>go(false);
+  const n=el("button","btn alt","ยกเลิก");n.type="button";n.onclick=close;col.append(y,n);b.append(col);
 }
 const lastInput=()=>[...G.log].reverse().find(x=>["me","say","do","plot"].includes(x.t));
 function undo(){
