@@ -954,8 +954,10 @@ ${!input&&G.log.some(x=>x.t==="pro")?"THE PROLOGUE IS ALREADY WRITTEN (below). D
 
 Return only the JSON.`;
 }
-function typing(){const m=el("div","msg");m.id="typing";const a=el("div","av");a.append(silhouette("#6a5a60"));m.append(a);const b=el("div","bub typing");b.append(el("i"),el("i"),el("i"));m.append(b);$("feed").append(m);scrollEnd()}
-function untype(){$("typing")?.remove()}
+let typeTimer=null;
+function typing(){const m=el("div","msg");m.id="typing";const a=el("div","av");a.append(silhouette("#6a5a60"));m.append(a);const b=el("div","bub typing");b.append(el("i"),el("i"),el("i"));const sec=el("small","tsec","");sec.style.cssText="margin-left:8px;opacity:.6;font-size:12px";b.append(sec);m.append(b);$("feed").append(m);scrollEnd();
+  const t0=Date.now();clearInterval(typeTimer);typeTimer=setInterval(()=>{const s=Math.round((Date.now()-t0)/1000);sec.textContent=s>=5?s+" วิ":""},1000)}
+function untype(){clearInterval(typeTimer);$("typing")?.remove()}
 function setBusy(b){busy=b;renderTop();renderChoices()}
 const wait=ms=>new Promise(r=>setTimeout(r,matchMedia("(prefers-reduced-motion:reduce)").matches?0:ms));
 
@@ -1008,7 +1010,7 @@ async function turn(input){
         const ci={t:"char",name,pose,text};append(ci,true);if(TTS.auto)speakItem(ci,null,true);
         if(castBy(name)){G.stage={name:castBy(name).name,pose};renderStage()}
       } else {const ni={t:"nar",text};append(ni,true);if(TTS.auto)speakItem(ni,null,true)}
-      await wait(Math.min(1500,380+text.length*12));
+      await wait(Math.min(900,250+text.length*6));
     }
     if(r.prologue&&r.prologue.text)setTimeout(()=>$("feed").querySelector(".pro")?.scrollIntoView({block:"start"}),50);
     const ds=[];
@@ -1201,11 +1203,20 @@ async function gemini(prompt){
   }
   throw last||{msg:"Gemini ขัดข้อง"};
 }
+// Thinking makes Flash models much slower; the story does not need it. Turned off/low where the model allows.
+const noThink=new Set();
+function thinkCfg(model){if(noThink.has(model))return null;const m=model.toLowerCase();
+  if(/gemini-2\.5-flash/.test(m))return{thinkingBudget:0};
+  if(/gemini-2\.5-pro/.test(m))return{thinkingBudget:128};
+  if(/gemini-[3-9]/.test(m))return{thinkingLevel:"low"};
+  return null}
 async function geminiOnce(prompt,model,tries=0){
   let res;
+  const send=tc=>fetch(API+"models/"+encodeURIComponent(model).replace("%2F","/")+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":CFG.key},
+      body:JSON.stringify({contents:[{role:"user",parts:[{text:prompt}]}],safetySettings:SAFETY,generationConfig:{temperature:1,responseMimeType:"application/json",...(tc?{thinkingConfig:tc}:{})}})});
   try{
-    res=await fetch(API+"models/"+encodeURIComponent(model).replace("%2F","/")+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":CFG.key},
-      body:JSON.stringify({contents:[{role:"user",parts:[{text:prompt}]}],safetySettings:SAFETY,generationConfig:{temperature:1,responseMimeType:"application/json"}})});
+    const tc=thinkCfg(model);res=await send(tc);
+    if(tc&&res.status===400){let m="";try{m=(await res.clone().json()).error?.message||""}catch{}if(/think/i.test(m)){noThink.add(model);res=await send(null)}}
   }catch{throw{msg:"เชื่อมต่อ Gemini ไม่ได้ ตรวจอินเทอร์เน็ต"}}
   if(res.status===429)throw{retry:true,next:true,msg:"ใช้โควตาฟรีเร็วเกินไปหรือหมดโควตาวันนี้ รอสักครู่แล้วลองใหม่"};
   if(res.status===400||res.status===403){let m="";try{m=(await res.json()).error?.message||""}catch{}throw{msg:/API key/i.test(m)?"API key ไม่ถูกต้อง ตรวจที่ ⚙️ ตั้งค่า AI":"Gemini ปฏิเสธคำขอ: "+m.slice(0,140)}}
