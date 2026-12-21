@@ -1283,7 +1283,19 @@ function settings(b){
   const load=async()=>{const key=k.value.trim();if(!key)return;st.textContent="กำลังโหลดรายชื่อโมเดล…";try{const list=await listModels(key);lastList=list.map(m=>m.id);fill(list);st.textContent="✓ key ใช้ได้ พบ "+list.length+" โมเดล แนะนำรุ่น Flash (ฟรีและเร็ว)"}catch(e){st.textContent=e===400||e===403?"✗ API key ไม่ถูกต้อง":"✗ ตรวจสอบ key ไม่ได้ ("+e+")"}};
   k.addEventListener("change",load);
   const sv=el("button","btn","บันทึก");sv.type="submit";
-  f.append(l1,l2,st,sv);
+  const tb=el("button","btn alt","🔍 ทดสอบความเร็วโมเดล");tb.type="button";
+  const tr=el("div","mem","");tr.style.whiteSpace="pre-line";
+  tb.onclick=async()=>{const key=k.value.trim();if(!key){tr.textContent="ใส่ API key ก่อน";return}
+    const keep=CFG.key;CFG.key=key;tb.disabled=true;
+    const pool=(lastList||CFG.models||[]).filter(id=>/flash/i.test(id)&&!/image|tts|audio|live|embed/i.test(id));
+    const ids=[...new Set([sel.value,...pool.filter(id=>/latest/.test(id)),...pool.filter(id=>/lite/.test(id))])].slice(0,4);
+    const out=[];tr.textContent="กำลังทดสอบ…";
+    for(const id of ids){const t0=Date.now();let r;
+      try{await geminiOnce('Reply in JSON only: {"ok":true,"th":"สวัสดี"}',id);r="✅ "+((Date.now()-t0)/1000).toFixed(1)+" วิ"}
+      catch(e){r="❌ "+((Date.now()-t0)/1000).toFixed(1)+" วิ · "+(e.msg||e.message||"ผิดพลาด")}
+      out.push(id.replace(/^models\//,"")+": "+r);tr.textContent=out.join("\n")+"\nกำลังทดสอบ…"}
+    tr.textContent=out.join("\n")+"\n\nเลือกโมเดลที่ ✅ และเร็วที่สุด แล้วกดบันทึก";CFG.key=keep;tb.disabled=false};
+  f.append(l1,l2,st,tb,tr,sv);
   f.addEventListener("submit",e=>{e.preventDefault();CFG={key:k.value.trim(),model:sel.value,models:lastList||CFG.models};try{localStorage.setItem(CFG_KEY,JSON.stringify(CFG))}catch{}close();refreshAll()});
   b.append(f);
   if(CFG.key)load();
