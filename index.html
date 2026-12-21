@@ -403,7 +403,7 @@ Rules:
    - full truth only after about day 30 AND turn 120. Then open a new secret or complication so there is always something unresolved.
    Characters with secrets deflect, lie convincingly, change the subject or get angry when asked directly; one question, one snoop or one drunk night never uncovers everything. Exception: if the player writes the reveal as canon (text outside quotes), follow it.
 7d. NO FALSE MEMORIES (very important): the past is ONLY what is in RECENT CHAT, the summary and the notes. Never have a character or the narration refer to, accuse the protagonist of, or "remember" anything that is not there: no invented meetings, places, conversations, times or secret deals (e.g. do not say he met someone in a pavilion at midnight, or mention "last night's party", unless that scene exists in RECENT CHAT or the summary). Before a character refers to any past event, check that it really happened in the story; if it did not, she must not mention it. Keep places consistent with the current location. If you want something new to happen, show it happening now on-screen. Suspicion and hints about secrets (7b) must come from the characters' own hidden facts in the bible, not from made-up events involving the protagonist.
-7c. TIME MOVES SLOWLY. One turn normally covers only a few minutes of the story. Keep the same period of day for several turns while a scene plays out. Set days_passed above 0 only when the protagonist goes to sleep or the player skips time; never jump time on your own.
+7c. TIME MOVES SLOWLY. One turn normally covers only a few minutes of the story. Keep the same period of day for several turns while a scene plays out. Set days_passed above 0 only when the protagonist goes to sleep or the player skips time; never jump time on your own. Move "period" forward by at most one step (เช้า→เที่ยง→เย็น→ดึก) and only when enough happened in the scene; never move it backwards within the same day.
 8. "days_passed": how many days passed during this turn: 0 almost always; 1 when the story moves into the next day (e.g. sleeping until morning); more only for a time skip. "period": the time of day at the END of this turn, exactly one of: เช้า, เที่ยง, เย็น, ดึก (เช้า ≈ 05–10, เที่ยง ≈ 11–15, เย็น ≈ 16–19, ดึก ≈ 20–04). Let time flow naturally with events.
 9. "choices": 3 short suggestions (Thai, under 70 chars) of what the protagonist could do next, written as plain strings in the player format (speech in "...", actions without quotes).
 10. "memory": a rewritten compact Thai summary (under 250 words) of important facts so far: events, promises, secrets, relationship state. After each secret or private event, note who knows it, e.g. (รู้: ${S.cast[0].name}, ${S.cast[1].name}).
@@ -952,6 +952,28 @@ function untype(){$("typing")?.remove()}
 function setBusy(b){busy=b;renderTop();renderChoices()}
 const wait=ms=>new Promise(r=>setTimeout(r,matchMedia("(prefers-reduced-motion:reduce)").matches?0:ms));
 
+// Time only moves when the player's own words allow it: a new day needs sleep or a time skip,
+// and the time of day moves at most one step per turn and never backwards.
+const SLEEP_RE=/นอน|หลับ|ตื่น|ข้าม|ผ่านไป|วันรุ่งขึ้น|วันต่อมา|พรุ่งนี้|เช้าวัน|รุ่งเช้า|เช้าแล้ว/;
+const BIGSKIP_RE=/ข้ามไป|ผ่านไป|อาทิตย์|สัปดาห์|เดือน|\d+\s*วัน|หลายวัน/;
+function advanceTime(r,input){
+  const txt=input?.text||"";const opening=!input;
+  const cur=PERIODS.indexOf(curPeriod());
+  let nxt=PERIODS.includes(r.period)?r.period:(typeof r.time==="string"&&r.time.trim()?periodOf(r.time):null);
+  let ni=nxt?PERIODS.indexOf(nxt):cur;
+  let dp=Math.round(+r.days_passed||0);if(!(dp>0&&dp<=60))dp=0;
+  const sleep=SLEEP_RE.test(txt),big=BIGSKIP_RE.test(txt);
+  if(opening)dp=0;
+  else if(!sleep&&!big)dp=0;
+  else if(!big){dp=Math.min(dp,1);
+    // the same night's sleep only counts once
+    if(dp&&G.lastDayTurn===G.turn-1&&cur<=0)dp=0;
+    // slept through the night but the AI forgot to turn the day
+    if(!dp&&cur===3&&ni<=1&&G.lastDayTurn!==G.turn-1)dp=1}
+  if(dp){G.day=(G.day||1)+dp;G.lastDayTurn=G.turn;append({t:"chap",text:"วันที่ "+G.day},true);G.period=PERIODS[Math.min(ni,2)]||"เช้า"}
+  else if(!opening&&ni!==cur){if(ni<cur)ni=cur;else if(ni>cur+1&&!big)ni=cur+1;G.period=PERIODS[ni]}
+  else if(opening&&nxt)G.period=nxt;
+}
 async function turn(input){
   if(!CFG.key){showErr("ยังไม่ได้ใส่ Gemini API key (เมนู ⋯ → ตั้งค่า AI)",input);return}
   setBusy(true);typing();
@@ -964,8 +986,7 @@ async function turn(input){
     if(r.prologue&&r.prologue.text){const pi={t:"pro",title:String(r.prologue.title||"").slice(0,60),text:String(r.prologue.text).slice(0,12000)};append(pi,true);if(TTS.auto)speakItem(pi,null,true);await wait(600)}
     if(typeof r.location==="string"&&LOCS.some(l=>l.id===r.location)&&r.location!==G.loc){G.loc=r.location;renderStage()}
     if(typeof r.time==="string"&&r.time.trim())G.time=r.time.trim().slice(0,40);
-    {const dp=Math.round(+r.days_passed||0);if(dp>0&&dp<=60){G.day=(G.day||1)+dp;append({t:"chap",text:"วันที่ "+G.day},true)}
-     if(PERIODS.includes(r.period))G.period=r.period;else if(typeof r.time==="string")G.period=periodOf(r.time)}
+    advanceTime(r,input);
     if(false&&typeof r.new_chapter==="string"){const nt=r.new_chapter.replace(/^\s*บทที่\s*\d+\s*[·:.\-]?\s*/,"").trim().slice(0,40);
       if(nt&&nt!==G.chapTitle&&!CHAPTERS.includes(nt)&&G.turn-(G.chapTurn||0)>=10){G.chapter++;G.chapTitle=nt;G.chapTurn=G.turn;append({t:"chap",text:`บทที่ ${G.chapter} · ${nt}`},true)}}
     if(Array.isArray(r.present)){const who=[...new Set(r.present.map(n=>castBy(String(n))?.name).filter(Boolean))];const lt=locBy(G.loc).th;
@@ -1028,6 +1049,7 @@ $("more").onclick=()=>sheet(b=>{
   add("❤️ ความสัมพันธ์และเรื่องย่อ",()=>sheet(relSheet));
   add("⚙️ ตั้งค่า AI",()=>sheet(settings));
   if(canSpeak)add(TTS.auto?"🔊 อ่านออกเสียงอัตโนมัติ: เปิด":"🔇 อ่านออกเสียงอัตโนมัติ: ปิด",()=>{TTS.auto=!TTS.auto;saveTTS();if(!TTS.auto)stopSpeak();close()});
+  add("📤 คัดลอกเซฟเรื่องนี้",async()=>{const t=JSON.stringify(G);try{await navigator.clipboard.writeText(t);toast("คัดลอกเซฟแล้ว วางส่งได้เลย")}catch(_){const f=new Blob([t],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=S.id+"-save.json";a.click()}close()});
   add("🗑 เริ่มเรื่องใหม่",()=>confirmReset(b),"danger");
   b.append(m);
 });
