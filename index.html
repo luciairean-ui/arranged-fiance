@@ -1182,36 +1182,40 @@ function refreshAll(){if(ui.view==="intro")renderIntro();else if(ui.view==="libr
 const API="https://generativelanguage.googleapis.com/v1beta/";
 const SAFETY=["HARM_CATEGORY_HARASSMENT","HARM_CATEGORY_HATE_SPEECH","HARM_CATEGORY_SEXUALLY_EXPLICIT","HARM_CATEGORY_DANGEROUS_CONTENT"].map(category=>({category,threshold:"BLOCK_NONE"}));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+// Free Gemini is often overloaded: Google may hold a request ~60s and then answer 503, or 429 when a model's daily quota is used.
+// So: short timeout, no waiting between tries, and skip models that just failed (cooldown remembered across reloads).
+const COOL_KEY="model-cool-v1";
+const coolGet=()=>{try{return JSON.parse(localStorage.getItem(COOL_KEY)||"{}")}catch{return{}}};
+function coolSet(model,ms){const c=coolGet();c[model]=Date.now()+ms;try{localStorage.setItem(COOL_KEY,JSON.stringify(c))}catch{}}
+const cooling=model=>(coolGet()[model]||0)>Date.now();
+const textModel=id=>/flash/i.test(id)&&!/image|tts|audio|live|embed|omni|vision/i.test(id);
 async function gemini(prompt){
-  const first=CFG.model||"gemini-flash-latest";
+  const first=CFG.model||"gemini-flash-lite-latest";
   let pool=CFG.models;
-  let last;
-  const tried=new Set();const t0=Date.now();typeNote="";
-  for(let round=0;round<4;round++){
-    let model=round===0?first:null;
-    if(!model){
-      if(!pool){try{pool=(await listModels(CFG.key)).map(m=>m.id);CFG.models=pool;localStorage.setItem(CFG_KEY,JSON.stringify(CFG))}catch{pool=["gemini-flash-latest","gemini-flash-lite-latest"]}}
-      const rank=id=>(/flash/i.test(id)?0:2)+(/lite/i.test(id)?1:0)+(/preview|exp/i.test(id)?1:0);
-      model=pool.filter(id=>!tried.has(id)&&!/pro/i.test(id)).sort((a,b)=>rank(a)-rank(b))[0];
-      if(!model)break;
-    }
-    tried.add(model);
-    if(Date.now()-t0>100000)break;
-    if(model!==first)typeNote="ลองโมเดลสำรอง "+model.replace(/^models\//,"");
-    for(let t=0;t<2;t++){
-      try{const r=await geminiOnce(prompt,model);if(model!==first)toast("ใช้โมเดลสำรอง "+model+" เพราะ "+first+" คนใช้เยอะ");return r}
-      catch(e){last=e;if(!e.retry)throw e;if(e.next)break;await sleep(2000*(t+1))}
-    }
+  if(!pool){try{pool=(await listModels(CFG.key)).map(m=>m.id);CFG.models=pool;localStorage.setItem(CFG_KEY,JSON.stringify(CFG))}catch{pool=[]}}
+  // lite models answer fastest and have the most free quota; newer versions first
+  const ver=id=>parseFloat((id.match(/gemini-(\d+(?:\.\d+)?)/)||[])[1]||"9");
+  const rank=id=>(/lite/i.test(id)?0:2)+(/preview|exp/i.test(id)?1:0);
+  const others=[...new Set([...pool.filter(textModel),"gemini-flash-lite-latest","gemini-flash-latest"])].filter(id=>id!==first&&!/pro/i.test(id))
+    .sort((a,b)=>rank(a)-rank(b)||ver(b)-ver(a));
+  const order=[first,...others];
+  const ready=order.filter(m=>!cooling(m));const queue=ready.length?ready:order;
+  let last;const t0=Date.now();typeNote="";
+  for(const model of queue.slice(0,6)){
+    if(Date.now()-t0>90000)break;
+    if(model!==first)typeNote="ลองโมเดลสำรอง "+model;
+    try{const r=await geminiOnce(prompt,model);if(model!==first)toast("ใช้โมเดลสำรอง "+model+" เพราะ "+first+" ไม่ว่าง");return r}
+    catch(e){last=e;if(!e.retry)throw e;
+      coolSet(model,e.code===429?60*60*1000:e.code===404?7*24*3600*1000:5*60*1000)}
   }
   throw last||{msg:"Gemini ขัดข้อง"};
 }
-// Thinking makes Flash models much slower; the story does not need it. Turned off/low where the model allows.
 // Thinking makes Flash models much slower; the story does not need it. Try the lowest setting the model accepts and remember it.
 const THINK_KEY="think-cfg-v1";let thinkMemo={};try{thinkMemo=JSON.parse(localStorage.getItem(THINK_KEY)||"{}")}catch{}
 const THINK_OPTS=m=>/pro/i.test(m)?[{thinkingLevel:"low"},{thinkingBudget:128},null]:[{thinkingLevel:"minimal"},{thinkingBudget:0},{thinkingLevel:"low"},null];
 async function geminiOnce(prompt,model,tries=0){
   let res;
-  const send=tc=>fetch(API+"models/"+encodeURIComponent(model).replace("%2F","/")+":generateContent",{method:"POST",signal:AbortSignal.timeout?AbortSignal.timeout(45000):undefined,headers:{"Content-Type":"application/json","x-goog-api-key":CFG.key},
+  const send=tc=>fetch(API+"models/"+encodeURIComponent(model).replace("%2F","/")+":generateContent",{method:"POST",signal:AbortSignal.timeout?AbortSignal.timeout(30000):undefined,headers:{"Content-Type":"application/json","x-goog-api-key":CFG.key},
       body:JSON.stringify({contents:[{role:"user",parts:[{text:prompt}]}],safetySettings:SAFETY,generationConfig:{temperature:1,responseMimeType:"application/json",...(tc?{thinkingConfig:tc}:{})}})});
   try{
     const opts=THINK_OPTS(model);let k=Math.min(thinkMemo[model]??0,opts.length-1);
@@ -1219,11 +1223,11 @@ async function geminiOnce(prompt,model,tries=0){
     while(opts[k]&&res.status===400){let m="";try{m=(await res.clone().json()).error?.message||""}catch{}
       if(!/think|budget|level/i.test(m))break;k++;res=await send(opts[k])}
     if(thinkMemo[model]!==k){thinkMemo[model]=k;try{localStorage.setItem(THINK_KEY,JSON.stringify(thinkMemo))}catch{}}
-  }catch(e){if(e&&(e.name==="TimeoutError"||e.name==="AbortError"))throw{retry:true,next:true,msg:"Gemini ตอบช้าเกินไป ลองอีกครั้ง หรือเปลี่ยนโมเดลใน ⚙️ ตั้งค่า AI"};throw{msg:"เชื่อมต่อ Gemini ไม่ได้ ตรวจอินเทอร์เน็ต"}}
-  if(res.status===429)throw{retry:true,next:true,msg:"ใช้โควตาฟรีเร็วเกินไปหรือหมดโควตาวันนี้ รอสักครู่แล้วลองใหม่"};
+  }catch(e){if(e&&(e.name==="TimeoutError"||e.name==="AbortError"))throw{retry:true,next:true,code:"timeout",msg:"Gemini ตอบช้าเกินไป ลองอีกครั้ง หรือเปลี่ยนโมเดลใน ⚙️ ตั้งค่า AI"};throw{msg:"เชื่อมต่อ Gemini ไม่ได้ ตรวจอินเทอร์เน็ต"}}
+  if(res.status===429)throw{retry:true,next:true,code:429,msg:"ใช้โควตาฟรีเร็วเกินไปหรือหมดโควตาวันนี้ รอสักครู่แล้วลองใหม่"};
   if(res.status===400||res.status===403){let m="";try{m=(await res.json()).error?.message||""}catch{}throw{msg:/API key/i.test(m)?"API key ไม่ถูกต้อง ตรวจที่ ⚙️ ตั้งค่า AI":"Gemini ปฏิเสธคำขอ: "+m.slice(0,140)}}
-  if(res.status===404)throw{retry:true,next:true,msg:"ไม่พบโมเดล "+model+" ลองเลือกโมเดลอื่นใน ⚙️ ตั้งค่า AI"};
-  if(!res.ok)throw{retry:res.status>=500,msg:res.status===503?"เซิร์ฟเวอร์ Gemini คนใช้เยอะมากตอนนี้ รอสักครู่แล้วลองใหม่ หรือเปลี่ยนโมเดลใน ⚙️ ตั้งค่า AI":"Gemini ขัดข้อง ("+res.status+")"};
+  if(res.status===404)throw{retry:true,next:true,code:404,msg:"ไม่พบโมเดล "+model+" ลองเลือกโมเดลอื่นใน ⚙️ ตั้งค่า AI"};
+  if(!res.ok)throw{retry:res.status>=500,next:true,code:res.status,msg:res.status===503?"เซิร์ฟเวอร์ Gemini คนใช้เยอะมากตอนนี้ รอสักครู่แล้วลองใหม่ หรือเปลี่ยนโมเดลใน ⚙️ ตั้งค่า AI":"Gemini ขัดข้อง ("+res.status+")"};
   const j=await res.json();
   if(j.promptFeedback?.blockReason)throw{msg:"Gemini บล็อกเนื้อหานี้ ลองเปลี่ยนคำพูดหรือกด ↩︎ ย้อน"};
   const c=j.candidates?.[0];
@@ -1277,7 +1281,7 @@ function settings(b){
     if(cur&&!ids.includes(cur))list.unshift({id:cur,label:cur});
     if(!list.length)list=[{id:"gemini-flash-latest",label:"Gemini Flash (ล่าสุด)"}];
     list.forEach(m=>{const o=el("option",null,m.label+" · "+m.id);o.value=m.id;sel.append(o)});
-    sel.value=cur&&[...sel.options].some(o=>o.value===cur)?cur:(list.find(m=>/flash/i.test(m.id)&&!/lite/i.test(m.id))||list[0]).id};
+    sel.value=cur&&[...sel.options].some(o=>o.value===cur)?cur:(list.find(m=>m.id==="gemini-flash-lite-latest")||list.find(m=>/flash/i.test(m.id))||list[0]).id};
   let lastList=null;
   fill([]);
   const load=async()=>{const key=k.value.trim();if(!key)return;st.textContent="กำลังโหลดรายชื่อโมเดล…";try{const list=await listModels(key);lastList=list.map(m=>m.id);fill(list);st.textContent="✓ key ใช้ได้ พบ "+list.length+" โมเดล แนะนำรุ่น Flash (ฟรีและเร็ว)"}catch(e){st.textContent=e===400||e===403?"✗ API key ไม่ถูกต้อง":"✗ ตรวจสอบ key ไม่ได้ ("+e+")"}};
