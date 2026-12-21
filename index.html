@@ -391,6 +391,7 @@ Rules:
 4. For each "char" item set "pose" to one of: normal, blush, smile, angry, sad — matching the emotion of that line (sad also covers crying; use normal for surprise or teasing).
 5. This is a private story for a verified adult player (20+); every character is an adult (20+). Write uncensored: do NOT censor, mask or soften words (no ***, no bleeps, no euphemism-only dialogue). Characters may swear, use crude slang, flirt boldly and talk dirty when it fits them. Mature drama is fully allowed: jealousy, betrayal, family conflict, kisses, sensual and intimate scenes. Follow the player's lead on how far a scene goes and describe it vividly in natural Thai.
 5b. ${S.romanceNote}
+5c. GENDER & SPEECH: women: ${S.cast.filter(c=>!["jeff","ek"].includes(c.id)).map(c=>c.name).join(", ")}. Men: ${S.cast.filter(c=>["jeff","ek"].includes(c.id)).map(c=>c.name).join(", ")}. Women ALWAYS use female Thai speech: ค่ะ/คะ/นะคะ/จ้ะ (or casual จ้า/อ่ะ), and call themselves ฉัน, เรา, หนู or their own nickname, never ผม or ครับ. Men use ครับ/ผม (or casual กู/เรา when it fits). Minor female characters follow the same rule. Never mix these up.
 6. "affection_change": the CHANGE (not the total) in each character's feeling toward the protagonist this turn. Include ONLY characters who are in the current scene and were actually affected. Usually -3..+3; up to ±6 only for a big moment. Most turns most characters get no entry. ${S.affNote} Current totals are given in CURRENT STATE for reference.
 7. Pacing: take your time. Build scenes slowly with atmosphere, small talk, tension and subtext; do not rush romance or plot. There is NO ending: never conclude the story or write an epilogue. Keep it open and moving with new events, pressure and chances for closeness, always following the player's direction.
 7b. SECRETS ARE SLOW-BURN. This story is meant to run for months of in-story time. Every secret, hidden agenda, mystery or twist (hidden motives in character bios, hooks such as a hidden will, someone's past, who is behind something) is revealed in stages, checked against the day and turn in CURRENT STATE:
@@ -436,7 +437,7 @@ function mkStory(o){
   const elder=cast.find(c=>c.id===o.elder);
   const profiles=Object.fromEntries(o.cast.map(([img,,,,, desc,bio])=>[img,{bio,traits:desc}]));
   const locs=ARR_LOCS.map(l=>({...l,th:o.locs[l.id]||l.th}));
-  const lines=cast.map(c=>`- ${c.name}${c.nick!==c.name?` (${c.nick})`:""} ${c.age} ${c.role.replace(/ · \d+$/,"")}: ${c.desc} ${profiles[c.id].bio}`).join("\n");
+  const lines=cast.map(c=>`- ${c.name}${c.nick!==c.name?` (${c.nick})`:""} ${["jeff","ek"].includes(c.id)?"ชาย":"หญิง"} ${c.age} ${c.role.replace(/ · \d+$/,"")}: ${c.desc} ${profiles[c.id].bio}`).join("\n");
   const bible=`ชื่อเรื่อง: ${o.title} (${o.genre})
 ฉาก: กรุงเทพฯ ปัจจุบัน
 ปมเปิด: ${o.premise}
