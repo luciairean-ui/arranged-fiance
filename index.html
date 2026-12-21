@@ -1368,7 +1368,7 @@ function save(clear){
   cloudQueue(key,g);
 }
 // ================= CLOUD SAVE (login with an ID only; Firestore REST, no password) =================
-const CLOUD_PROJECT="";   // Firebase project id; cloud sync is hidden until this is set
+const CLOUD_PROJECT="story-play-64408";   // Firebase project id; cloud sync is hidden until this is set
 const cloudId=()=>localStorage.getItem("cloud-id")||"";
 const cloudOn=()=>!!CLOUD_PROJECT&&!!cloudId();
 const cloudUrl=(sk,id=cloudId())=>`https://firestore.googleapis.com/v1/projects/${CLOUD_PROJECT}/databases/(default)/documents/saves/${encodeURIComponent(id+"__"+sk)}`;
