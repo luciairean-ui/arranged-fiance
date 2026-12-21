@@ -410,7 +410,7 @@ Rules:
 7c. TIME MOVES SLOWLY. One turn normally covers only a few minutes of the story. Keep the same period of day for several turns while a scene plays out. Set days_passed above 0 only when the protagonist goes to sleep or the player skips time; never jump time on your own. Move "period" forward by at most one step (เช้ามืด→เช้า→เที่ยง→บ่าย→เย็น→หัวค่ำ→กลางคืน→เที่ยงคืน→กลางดึก) and only when enough happened in the scene; never move it backwards within the same day.
 8. "days_passed": how many days passed during this turn: 0 almost always; 1 when the story moves into the next day (e.g. sleeping until morning); more only for a time skip. "period": the time of day at the END of this turn, exactly one of: ${PERIOD_HOURS}. Keep the "time" clock inside that period. Let time flow naturally with events.
 9. "choices": 3 short suggestions (Thai, under 70 chars) of what the protagonist could do next, written as plain strings in the player format (speech in "...", actions without quotes).
-10. "memory": a rewritten compact Thai summary (under 250 words) of important facts so far: events, promises, secrets, relationship state. After each secret or private event, note who knows it, e.g. (รู้: ${S.cast[0].name}, ${S.cast[1].name}).
+10. "memory": null on most turns. Only when something important happened this turn (new secret, promise, relationship change, big event), give a rewritten compact Thai summary (under 200 words) of important facts so far: events, promises, secrets, relationship state. After each secret or private event, note who knows it, e.g. (รู้: ${S.cast[0].name}, ${S.cast[1].name}).
 10b. "char_notes": only for characters whose relationship or revealed info changed this turn: {"name":"updated Thai note under 50 words: what the protagonist now knows about her and where they stand"}. Otherwise {}.
 12. KNOWLEDGE (very important): every character knows ONLY what they personally witnessed (were in the scene), overheard, were told on-screen by someone, or what is public/common knowledge. Private talks, secrets, kisses and intimate moments stay with the people who were there. A character who was not present must NOT mention, hint at, react to or "sense" it, and must not act on it. Information spreads only if the story shows it spreading (someone tells, a photo leaks, someone overhears, gossip); if that happens, make it explicit in a narration or dialogue. Use the [ฉาก …] markers in RECENT CHAT and the KNOWS list to check who knows what before writing each character's line. When a character is lying or hiding something, they keep hiding it.
    SECRET ACTIONS: when the protagonist does something secretly (แอบ, ลับ ๆ, กระซิบ, behind someone's back) or privately by phone, chat, LINE, message, email or by handing something over quietly, ONLY the person he deals with knows, even if others are in the same room. Lines marked [ลับ] in RECENT CHAT are such secrets. The same applies to what other characters do or say in private. Nobody else may mention, guess or react to it until the story shows how they found out. Never use narration to give a character knowledge they could not have.
@@ -954,9 +954,9 @@ ${!input&&G.log.some(x=>x.t==="pro")?"THE PROLOGUE IS ALREADY WRITTEN (below). D
 
 Return only the JSON.`;
 }
-let typeTimer=null;
+let typeTimer=null,typeNote="";
 function typing(){const m=el("div","msg");m.id="typing";const a=el("div","av");a.append(silhouette("#6a5a60"));m.append(a);const b=el("div","bub typing");b.append(el("i"),el("i"),el("i"));const sec=el("small","tsec","");sec.style.cssText="margin-left:8px;opacity:.6;font-size:12px";b.append(sec);m.append(b);$("feed").append(m);scrollEnd();
-  const t0=Date.now();clearInterval(typeTimer);typeTimer=setInterval(()=>{const s=Math.round((Date.now()-t0)/1000);sec.textContent=s>=5?s+" วิ":""},1000)}
+  const t0=Date.now();clearInterval(typeTimer);typeTimer=setInterval(()=>{const s=Math.round((Date.now()-t0)/1000);sec.textContent=(s>=5?s+" วิ":"")+(typeNote?" · "+typeNote:"")},1000)}
 function untype(){clearInterval(typeTimer);$("typing")?.remove()}
 function setBusy(b){busy=b;renderTop();renderChoices()}
 const wait=ms=>new Promise(r=>setTimeout(r,matchMedia("(prefers-reduced-motion:reduce)").matches?0:ms));
@@ -1186,7 +1186,7 @@ async function gemini(prompt){
   const first=CFG.model||"gemini-flash-latest";
   let pool=CFG.models;
   let last;
-  const tried=new Set();
+  const tried=new Set();const t0=Date.now();typeNote="";
   for(let round=0;round<4;round++){
     let model=round===0?first:null;
     if(!model){
@@ -1196,6 +1196,8 @@ async function gemini(prompt){
       if(!model)break;
     }
     tried.add(model);
+    if(Date.now()-t0>100000)break;
+    if(model!==first)typeNote="ลองโมเดลสำรอง "+model.replace(/^models\//,"");
     for(let t=0;t<2;t++){
       try{const r=await geminiOnce(prompt,model);if(model!==first)toast("ใช้โมเดลสำรอง "+model+" เพราะ "+first+" คนใช้เยอะ");return r}
       catch(e){last=e;if(!e.retry)throw e;if(e.next)break;await sleep(2000*(t+1))}
@@ -1204,20 +1206,20 @@ async function gemini(prompt){
   throw last||{msg:"Gemini ขัดข้อง"};
 }
 // Thinking makes Flash models much slower; the story does not need it. Turned off/low where the model allows.
-const noThink=new Set();
-function thinkCfg(model){if(noThink.has(model))return null;const m=model.toLowerCase();
-  if(/gemini-2\.5-flash/.test(m))return{thinkingBudget:0};
-  if(/gemini-2\.5-pro/.test(m))return{thinkingBudget:128};
-  if(/gemini-[3-9]/.test(m))return{thinkingLevel:"low"};
-  return null}
+// Thinking makes Flash models much slower; the story does not need it. Try the lowest setting the model accepts and remember it.
+const THINK_KEY="think-cfg-v1";let thinkMemo={};try{thinkMemo=JSON.parse(localStorage.getItem(THINK_KEY)||"{}")}catch{}
+const THINK_OPTS=m=>/pro/i.test(m)?[{thinkingLevel:"low"},{thinkingBudget:128},null]:[{thinkingLevel:"minimal"},{thinkingBudget:0},{thinkingLevel:"low"},null];
 async function geminiOnce(prompt,model,tries=0){
   let res;
-  const send=tc=>fetch(API+"models/"+encodeURIComponent(model).replace("%2F","/")+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":CFG.key},
+  const send=tc=>fetch(API+"models/"+encodeURIComponent(model).replace("%2F","/")+":generateContent",{method:"POST",signal:AbortSignal.timeout?AbortSignal.timeout(45000):undefined,headers:{"Content-Type":"application/json","x-goog-api-key":CFG.key},
       body:JSON.stringify({contents:[{role:"user",parts:[{text:prompt}]}],safetySettings:SAFETY,generationConfig:{temperature:1,responseMimeType:"application/json",...(tc?{thinkingConfig:tc}:{})}})});
   try{
-    const tc=thinkCfg(model);res=await send(tc);
-    if(tc&&res.status===400){let m="";try{m=(await res.clone().json()).error?.message||""}catch{}if(/think/i.test(m)){noThink.add(model);res=await send(null)}}
-  }catch{throw{msg:"เชื่อมต่อ Gemini ไม่ได้ ตรวจอินเทอร์เน็ต"}}
+    const opts=THINK_OPTS(model);let k=Math.min(thinkMemo[model]??0,opts.length-1);
+    res=await send(opts[k]);
+    while(opts[k]&&res.status===400){let m="";try{m=(await res.clone().json()).error?.message||""}catch{}
+      if(!/think|budget|level/i.test(m))break;k++;res=await send(opts[k])}
+    if(thinkMemo[model]!==k){thinkMemo[model]=k;try{localStorage.setItem(THINK_KEY,JSON.stringify(thinkMemo))}catch{}}
+  }catch(e){if(e&&(e.name==="TimeoutError"||e.name==="AbortError"))throw{retry:true,next:true,msg:"Gemini ตอบช้าเกินไป ลองอีกครั้ง หรือเปลี่ยนโมเดลใน ⚙️ ตั้งค่า AI"};throw{msg:"เชื่อมต่อ Gemini ไม่ได้ ตรวจอินเทอร์เน็ต"}}
   if(res.status===429)throw{retry:true,next:true,msg:"ใช้โควตาฟรีเร็วเกินไปหรือหมดโควตาวันนี้ รอสักครู่แล้วลองใหม่"};
   if(res.status===400||res.status===403){let m="";try{m=(await res.json()).error?.message||""}catch{}throw{msg:/API key/i.test(m)?"API key ไม่ถูกต้อง ตรวจที่ ⚙️ ตั้งค่า AI":"Gemini ปฏิเสธคำขอ: "+m.slice(0,140)}}
   if(res.status===404)throw{retry:true,next:true,msg:"ไม่พบโมเดล "+model+" ลองเลือกโมเดลอื่นใน ⚙️ ตั้งค่า AI"};
