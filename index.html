@@ -405,12 +405,15 @@ Rules:
 10. "memory": a rewritten compact Thai summary (under 250 words) of important facts so far: events, promises, secrets, relationship state. After each secret or private event, note who knows it, e.g. (รู้: ${S.cast[0].name}, ${S.cast[1].name}).
 10b. "char_notes": only for characters whose relationship or revealed info changed this turn: {"name":"updated Thai note under 50 words: what the protagonist now knows about her and where they stand"}. Otherwise {}.
 12. KNOWLEDGE (very important): every character knows ONLY what they personally witnessed (were in the scene), overheard, were told on-screen by someone, or what is public/common knowledge. Private talks, secrets, kisses and intimate moments stay with the people who were there. A character who was not present must NOT mention, hint at, react to or "sense" it, and must not act on it. Information spreads only if the story shows it spreading (someone tells, a photo leaks, someone overhears, gossip); if that happens, make it explicit in a narration or dialogue. Use the [ฉาก …] markers in RECENT CHAT and the KNOWS list to check who knows what before writing each character's line. When a character is lying or hiding something, they keep hiding it.
+   SECRET ACTIONS: when the protagonist does something secretly (แอบ, ลับ ๆ, กระซิบ, behind someone's back) or privately by phone, chat, LINE, message, email or by handing something over quietly, ONLY the person he deals with knows, even if others are in the same room. Lines marked [ลับ] in RECENT CHAT are such secrets. The same applies to what other characters do or say in private. Nobody else may mention, guess or react to it until the story shows how they found out. Never use narration to give a character knowledge they could not have.
 13. "present": array of the names of story characters physically in the scene at the END of this turn (people who can see/hear what happens). Characters on a phone/video call count as present only for what they can hear.
 14. "knows": only for characters who LEARNED something new and important this turn (secrets, intimate events, plans, feelings): {"name":"rewritten compact Thai list (under 60 words) of everything important this character knows about the protagonist and other characters' secrets"}. Otherwise {}.
 11. "location": the current place, one of: ${S.locs.map(l=>l.id+"="+l.th).join(", ")}. "time": short time label like "คืนวันศุกร์ · 21:30".
 
+Before writing items, fill "knowledge_check" (Thai, under 60 words): for each character who will speak this turn, the recent secrets or private events they do NOT know. Then make sure none of their lines reveal or hint at those.
+
 Return ONLY JSON:
-{"items":[{"type":"narration","text":"..."},{"type":"char","name":"${S.cast[0].name}","pose":"normal","text":"กอดอก เหลือบมอง \"...\""}],"choices":["ยิ้มบาง ๆ \"ขอบคุณนะ\""],"affection_change":{"${S.cast[1].name}":2},"location":"${S.startLoc}","time":"...","days_passed":0,"period":"เย็น","memory":"...","char_notes":{},"present":["${S.cast[0].name}"],"knows":{}}`;
+{"knowledge_check":"...","items":[{"type":"narration","text":"..."},{"type":"char","name":"${S.cast[0].name}","pose":"normal","text":"กอดอก เหลือบมอง \"...\""}],"choices":["ยิ้มบาง ๆ \"ขอบคุณนะ\""],"affection_change":{"${S.cast[1].name}":2},"location":"${S.startLoc}","time":"...","days_passed":0,"period":"เย็น","memory":"...","char_notes":{},"present":["${S.cast[0].name}"],"knows":{}}`;
 
 
 // ================= STORIES =================
@@ -893,13 +896,14 @@ function send(text){stopSpeak();
 }
 
 // ================= AI =================
+const SECRET_RE=/แอบ|ลับ ?ๆ|อย่างลับ|เป็นความลับ|กระซิบ|ส่งข้อความ|ส่งไลน์|ไลน์หา|ทักแชท|แชทหา|ส่งแชท|โทรหา|โทรศัพท์หา|อีเมล|ไม่ให้(ใคร|ใคร ๆ|คนอื่น|เธอ|เขา).{0,10}รู้|ซ่อน|ลอบ/;
 function transcript(){
   return G.log.filter(x=>!["delta","end"].includes(x.t)).slice(-28).map(x=>{
     if(x.t==="nar")return "[บรรยาย] "+x.text;
     if(x.t==="chap")return "--- "+x.text+" ---";
     if(x.t==="scn")return "[ฉาก: "+x.loc+" · คนในฉาก: "+(x.who.join(", ")||"ตัวเอกคนเดียว")+"]";
     if(x.t==="char")return x.name+": "+x.text;
-    if(x.t==="me")return G.p.name+": "+x.text;
+    if(x.t==="me")return (SECRET_RE.test(x.text)?"[ลับ] ":"")+G.p.name+": "+x.text;
     if(x.t==="say")return G.p.name+" (พูด): "+x.text;
     if(x.t==="do")return G.p.name+" (ทำ): "+x.text;
     if(x.t==="plot")return "[ผู้เล่นกำหนดเหตุการณ์] "+x.text;
@@ -929,7 +933,7 @@ KNOWS (สิ่งที่แต่ละคนรู้ คนที่ไม
 ${transcript()||"(ว่าง)"}
 
 === PLAYER INPUT ===
-${input?(input.mode?`${input.mode.toUpperCase()}: `:"")+input.text:S.opening}
+${input?(SECRET_RE.test(input.text)?"[ลับ: คนอื่นในฉากไม่เห็นและไม่รู้ ยกเว้นคนที่ตัวเอกติดต่อด้วย] ":"")+(input.mode?`${input.mode.toUpperCase()}: `:"")+input.text:S.opening}
 
 Return only the JSON.`;
 }
