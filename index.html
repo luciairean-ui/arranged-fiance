@@ -246,6 +246,7 @@ header.bar{background:var(--wine);color:#fff;display:flex;align-items:center;gap
         <textarea id="pidea" maxlength="600" placeholder=""></textarea></label>
       <button class="btn" type="submit">เริ่มเรื่อง</button>
     </form>
+    <button class="btn alt" id="importBtn" type="button" style="width:100%;margin-top:12px">📥 นำเข้าเซฟจากเครื่องอื่น</button>
     <p class="note">เนื้อเรื่องแต่งสดโดย Gemini ตามสิ่งที่คุณพิมพ์ เรื่องและรูปเก็บไว้ในเบราว์เซอร์เครื่องนี้เท่านั้น ตัวละครและเหตุการณ์ในเรื่องเป็นเรื่องสมมติ</p>
     <div class="row" style="margin-top:18px"><button class="btn alt" id="openSet" type="button">⚙️ ตั้งค่า AI</button><button class="btn alt" id="openMgr" type="button">🖼 รูปตัวละคร/สถานที่</button></div>
   </div>
@@ -357,9 +358,12 @@ const ENDINGS=[
  {id:"heir",title:"บัลลังก์วราภัทร",cond:"ตัวเอกได้ใจคุณย่าสูงมาก (≥ 85) เปิดโปงเอกได้ และถูกวางตัวให้ร่วมบริหารเครือโรงแรม"}
 ];
 const chapT=()=>G.chapTitle||CHAPTERS[G.chapter-1]||"";
-const PERIODS=["เช้า","เที่ยง","เย็น","ดึก"];
-function periodOf(t){t=String(t||"");const m=t.match(/(\d{1,2})[:.]\d{2}/);if(m){const h=+m[1];return h>=5&&h<11?"เช้า":h>=11&&h<16?"เที่ยง":h>=16&&h<20?"เย็น":"ดึก"}
-  return /ดึก|คืน|ค่ำ/.test(t)?"ดึก":/เย็น/.test(t)?"เย็น":/เที่ยง|บ่าย/.test(t)?"เที่ยง":/เช้า|สาย/.test(t)?"เช้า":"เย็น"}
+// story-day order (a story day runs from waking up until sleeping)
+const PERIODS=["เช้ามืด","เช้า","เที่ยง","บ่าย","เย็น","หัวค่ำ","กลางคืน","เที่ยงคืน","กลางดึก"];
+const PERIOD_HOURS="เช้ามืด 04–06, เช้า 06–12, เที่ยง 12–13, บ่าย 13–17, เย็น 17–19, หัวค่ำ 19–21, กลางคืน 21–24, เที่ยงคืน 00–01, กลางดึก 01–04";
+function periodOf(t){t=String(t||"");const m=t.match(/(\d{1,2})[:.]\d{2}/);if(m){const h=+m[1]%24;return h<1?"เที่ยงคืน":h<4?"กลางดึก":h<6?"เช้ามืด":h<12?"เช้า":h<13?"เที่ยง":h<17?"บ่าย":h<19?"เย็น":h<21?"หัวค่ำ":"กลางคืน"}
+  for(const k of ["เช้ามืด","เที่ยงคืน","กลางดึก","หัวค่ำ","กลางคืน","บ่าย","เที่ยง","เย็น","เช้า"])if(t.includes(k))return k;
+  return /ดึก/.test(t)?"กลางดึก":/คืน|ค่ำ/.test(t)?"กลางคืน":/สาย/.test(t)?"เช้า":"เย็น"}
 const curPeriod=()=>PERIODS.includes(G.period)?G.period:periodOf(G.time);
 const ARR_CHAPTERS=["คืนดูตัว","สัญญาลับ","บททดสอบของคุณย่า","คนจากอดีต","ความลับแตก","คืนงานหมั้น"];
 const ARR_BIBLE=`ชื่อเรื่อง: คู่หมั้นจัดแจง (นิยายรักดราม่า แนว fake relationship → รักจริง, slow-burn)
@@ -403,8 +407,8 @@ Rules:
    - full truth only after about day 30 AND turn 120. Then open a new secret or complication so there is always something unresolved.
    Characters with secrets deflect, lie convincingly, change the subject or get angry when asked directly; one question, one snoop or one drunk night never uncovers everything. Exception: if the player writes the reveal as canon (text outside quotes), follow it.
 7d. NO FALSE MEMORIES (very important): the past is ONLY what is in RECENT CHAT, the summary and the notes. Never have a character or the narration refer to, accuse the protagonist of, or "remember" anything that is not there: no invented meetings, places, conversations, times or secret deals (e.g. do not say he met someone in a pavilion at midnight, or mention "last night's party", unless that scene exists in RECENT CHAT or the summary). Before a character refers to any past event, check that it really happened in the story; if it did not, she must not mention it. Keep places consistent with the current location. If you want something new to happen, show it happening now on-screen. Suspicion and hints about secrets (7b) must come from the characters' own hidden facts in the bible, not from made-up events involving the protagonist.
-7c. TIME MOVES SLOWLY. One turn normally covers only a few minutes of the story. Keep the same period of day for several turns while a scene plays out. Set days_passed above 0 only when the protagonist goes to sleep or the player skips time; never jump time on your own. Move "period" forward by at most one step (เช้า→เที่ยง→เย็น→ดึก) and only when enough happened in the scene; never move it backwards within the same day.
-8. "days_passed": how many days passed during this turn: 0 almost always; 1 when the story moves into the next day (e.g. sleeping until morning); more only for a time skip. "period": the time of day at the END of this turn, exactly one of: เช้า, เที่ยง, เย็น, ดึก (เช้า ≈ 05–10, เที่ยง ≈ 11–15, เย็น ≈ 16–19, ดึก ≈ 20–04). Let time flow naturally with events.
+7c. TIME MOVES SLOWLY. One turn normally covers only a few minutes of the story. Keep the same period of day for several turns while a scene plays out. Set days_passed above 0 only when the protagonist goes to sleep or the player skips time; never jump time on your own. Move "period" forward by at most one step (เช้ามืด→เช้า→เที่ยง→บ่าย→เย็น→หัวค่ำ→กลางคืน→เที่ยงคืน→กลางดึก) and only when enough happened in the scene; never move it backwards within the same day.
+8. "days_passed": how many days passed during this turn: 0 almost always; 1 when the story moves into the next day (e.g. sleeping until morning); more only for a time skip. "period": the time of day at the END of this turn, exactly one of: ${PERIOD_HOURS}. Keep the "time" clock inside that period. Let time flow naturally with events.
 9. "choices": 3 short suggestions (Thai, under 70 chars) of what the protagonist could do next, written as plain strings in the player format (speech in "...", actions without quotes).
 10. "memory": a rewritten compact Thai summary (under 250 words) of important facts so far: events, promises, secrets, relationship state. After each secret or private event, note who knows it, e.g. (รู้: ${S.cast[0].name}, ${S.cast[1].name}).
 10b. "char_notes": only for characters whose relationship or revealed info changed this turn: {"name":"updated Thai note under 50 words: what the protagonist now knows about her and where they stand"}. Otherwise {}.
@@ -830,6 +834,7 @@ $("setup").addEventListener("submit",e=>{
 });
 $("resume").onclick=()=>{if(G){show("chat");render();if(G.log.length<=1&&!busy)turn(null)}};
 $("back").onclick=()=>show("intro");
+$("importBtn").onclick=()=>sheet(importSave);
 $("restart").onclick=()=>sheet(b=>confirmReset(b));
 $("toLib").onclick=()=>{location.hash="";route()};
 $("stageBtn").onclick=()=>{const s=$("stage");s.classList.toggle("min");$("stageBtn").textContent=s.classList.contains("min")?"▴":"▾"};
@@ -842,7 +847,7 @@ function renderLib(){
     const sv=readLS(st.saveKey,null);if(sv&&sv.log&&sv.log.length)a.append(el("span","badge","เล่นค้างไว้ · วันที่ "+(sv.day||1)));
     const t=el("div","tx");t.append(el("h3",null,st.title),el("p",null,st.blurb));b.append(a,t);b.onclick=()=>{location.hash=st.id;route()};sh.append(b)});
 }
-function route(){const id=location.hash.slice(1);const st=STORIES.find(x=>x.id===id);if(st){loadStory(st);show("intro")}else show("library")}
+function route(){$("sheet").classList.add("hide");const id=location.hash.slice(1);const st=STORIES.find(x=>x.id===id);if(st){loadStory(st);show("intro")}else show("library")}
 addEventListener("hashchange",()=>{if(!busy)route()});
 
 // ================= CHAT =================
@@ -957,22 +962,24 @@ const wait=ms=>new Promise(r=>setTimeout(r,matchMedia("(prefers-reduced-motion:r
 const SLEEP_RE=/นอน|หลับ|ตื่น|ข้าม|ผ่านไป|วันรุ่งขึ้น|วันต่อมา|พรุ่งนี้|เช้าวัน|รุ่งเช้า|เช้าแล้ว/;
 const BIGSKIP_RE=/ข้ามไป|ผ่านไป|อาทิตย์|สัปดาห์|เดือน|\d+\s*วัน|หลายวัน/;
 function advanceTime(r,input){
-  const txt=input?.text||"";const opening=!input;
+  const N=PERIODS.length,txt=input?.text||"",opening=!input;
   const cur=PERIODS.indexOf(curPeriod());
-  let nxt=PERIODS.includes(r.period)?r.period:(typeof r.time==="string"&&r.time.trim()?periodOf(r.time):null);
+  const nxt=PERIODS.includes(r.period)?r.period:(typeof r.time==="string"&&r.time.trim()?periodOf(r.time):null);
+  if(opening){if(nxt)G.period=nxt;return}
   let ni=nxt?PERIODS.indexOf(nxt):cur;
   let dp=Math.round(+r.days_passed||0);if(!(dp>0&&dp<=60))dp=0;
   const sleep=SLEEP_RE.test(txt),big=BIGSKIP_RE.test(txt);
-  if(opening)dp=0;
-  else if(!sleep&&!big)dp=0;
+  if(!sleep&&!big)dp=0;
   else if(!big){dp=Math.min(dp,1);
-    // the same night's sleep only counts once
-    if(dp&&G.lastDayTurn===G.turn-1&&cur<=0)dp=0;
-    // slept through the night but the AI forgot to turn the day
-    if(!dp&&cur===3&&ni<=1&&G.lastDayTurn!==G.turn-1)dp=1}
-  if(dp){G.day=(G.day||1)+dp;G.lastDayTurn=G.turn;append({t:"chap",text:"วันที่ "+G.day},true);G.period=PERIODS[Math.min(ni,2)]||"เช้า"}
-  else if(!opening&&ni!==cur){if(ni<cur)ni=cur;else if(ni>cur+1&&!big)ni=cur+1;G.period=PERIODS[ni]}
-  else if(opening&&nxt)G.period=nxt;
+    if(dp&&G.lastDayTurn===G.turn-1&&cur<=1)dp=0;            // the same night's sleep only counts once
+    if(!dp&&sleep&&cur>=5&&ni<=2&&G.lastDayTurn!==G.turn-1)dp=1} // slept through the night, AI forgot the day
+  if(dp){G.day=(G.day||1)+dp;G.lastDayTurn=G.turn;append({t:"chap",text:"วันที่ "+G.day},true);G.period=PERIODS[ni<=3?ni:1];return}
+  if(ni===cur)return;
+  let d=(ni-cur+N)%N;
+  if(d>=N-2)return;               // looks like going backwards: ignore
+  if(!big&&!sleep)d=1;           // one step per turn
+  const k=cur+d;G.period=PERIODS[k%N];
+  if(k>=N){G.day=(G.day||1)+1;G.lastDayTurn=G.turn;append({t:"chap",text:"วันที่ "+G.day},true)} // stayed up past dawn
 }
 async function turn(input){
   if(!CFG.key){showErr("ยังไม่ได้ใส่ Gemini API key (เมนู ⋯ → ตั้งค่า AI)",input);return}
@@ -1049,10 +1056,34 @@ $("more").onclick=()=>sheet(b=>{
   add("❤️ ความสัมพันธ์และเรื่องย่อ",()=>sheet(relSheet));
   add("⚙️ ตั้งค่า AI",()=>sheet(settings));
   if(canSpeak)add(TTS.auto?"🔊 อ่านออกเสียงอัตโนมัติ: เปิด":"🔇 อ่านออกเสียงอัตโนมัติ: ปิด",()=>{TTS.auto=!TTS.auto;saveTTS();if(!TTS.auto)stopSpeak();close()});
-  add("📤 คัดลอกเซฟเรื่องนี้",async()=>{const t=JSON.stringify(G);try{await navigator.clipboard.writeText(t);toast("คัดลอกเซฟแล้ว วางส่งได้เลย")}catch(_){const f=new Blob([t],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=S.id+"-save.json";a.click()}close()});
+  add("📤 ส่งออกเซฟ (ย้ายไปเครื่องอื่น)",()=>sheet(exportSave));
+  add("📥 นำเข้าเซฟจากเครื่องอื่น",()=>sheet(importSave));
   add("🗑 เริ่มเรื่องใหม่",()=>confirmReset(b),"danger");
   b.append(m);
 });
+function exportSave(b){
+  const t=JSON.stringify({app:"novelchat",story:S.id,save:G});
+  b.append(el("h3",null,"ส่งออกเซฟ: "+S.title),el("p",null,"ดาวน์โหลดไฟล์เซฟ แล้วส่งไฟล์ไปเครื่องอื่น (เช่น ส่ง LINE หาตัวเอง) จากนั้นเปิดเว็บที่เครื่องนั้น เข้าเรื่องเดียวกัน แล้วกด ⋯ → นำเข้าเซฟ"));
+  const col=el("div");col.style.cssText="display:flex;flex-direction:column;gap:8px;margin-top:10px";
+  const d=el("button","btn","⬇️ ดาวน์โหลดไฟล์เซฟ");d.type="button";d.onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"application/json"}));a.download=S.id+"-save-day"+(G.day||1)+".json";document.body.append(a);a.click();a.remove()};
+  const c=el("button","btn alt","📋 คัดลอกเป็นข้อความ");c.type="button";c.onclick=async()=>{try{await navigator.clipboard.writeText(t);c.textContent="คัดลอกแล้ว ✓"}catch(_){c.textContent="คัดลอกไม่ได้ ใช้ปุ่มดาวน์โหลดแทน"}};
+  const n=el("button","btn alt","ปิด");n.type="button";n.onclick=close;col.append(d,c,n);b.append(col);
+}
+function importSave(b){
+  b.append(el("h3",null,"นำเข้าเซฟ: "+S.title),el("p",null,"เลือกไฟล์เซฟ หรือวางข้อความเซฟลงในช่อง เซฟที่เล่นอยู่ในเครื่องนี้ของเรื่องนี้จะถูกแทนที่"));
+  const f=document.createElement("input");f.type="file";f.accept=".json,application/json,text/plain";
+  const ta=document.createElement("textarea");ta.rows=4;ta.placeholder="หรือวางข้อความเซฟตรงนี้";ta.style.width="100%";
+  const msg=el("p","warn","");
+  const load=txt=>{try{let o=JSON.parse(txt);let g=o&&o.save?o.save:o;
+      if(o&&o.story&&o.story!==S.id){msg.textContent="ไฟล์นี้เป็นเซฟของอีกเรื่อง ("+((STORIES.find(x=>x.id===o.story)||{}).title||o.story)+") ให้เข้าเรื่องนั้นก่อนแล้วค่อยนำเข้า";return}
+      if(!g||!Array.isArray(g.log)||!g.p){msg.textContent="อ่านเซฟไม่ได้ ไฟล์ไม่ถูกต้อง";return}
+      if(S.id==="arranged")g=migrateArr(g);G=g;G.aff=G.aff||{};CAST.forEach(c=>{if(!(c.name in G.aff))G.aff[c.name]=c.start});history=[];save();close();show("chat");render();toast("นำเข้าเซฟแล้ว · วันที่ "+(G.day||1))}
+    catch(_){msg.textContent="อ่านเซฟไม่ได้ ไฟล์ไม่ถูกต้อง"}};
+  f.onchange=()=>{const x=f.files[0];if(x)x.text().then(load)};
+  const go=el("button","btn","นำเข้าข้อความที่วาง");go.type="button";go.onclick=()=>load(ta.value.trim());
+  const n=el("button","btn alt","ยกเลิก");n.type="button";n.onclick=close;
+  const col=el("div");col.style.cssText="display:flex;flex-direction:column;gap:8px;margin-top:10px";col.append(f,ta,msg,go,n);b.append(col);
+}
 function confirmReset(b){
   const old=G;const pro=old&&old.log.find(x=>x.t==="pro");
   b.replaceChildren(el("h3",null,"เริ่มเรื่องใหม่?"),el("p",null,"เรื่องที่เล่นอยู่จะถูกลบ ข้อมูลตัวเอก (ชื่อ นิสัย ไอเดีย) จะถูกกรอกไว้ให้เหมือนเดิม แก้ได้ก่อนกดเริ่ม"));
