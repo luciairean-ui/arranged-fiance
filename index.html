@@ -413,7 +413,7 @@ Rules:
 7c. TIME MOVES SLOWLY. One turn normally covers only a few minutes of the story. Keep the same period of day for several turns while a scene plays out. Set days_passed above 0 only when the protagonist goes to sleep or the player skips time; never jump time on your own. Move "period" forward by at most one step (เช้ามืด→เช้า→เที่ยง→บ่าย→เย็น→หัวค่ำ→กลางคืน→เที่ยงคืน→กลางดึก) and only when enough happened in the scene; never move it backwards within the same day.
 8. "days_passed": how many days passed during this turn: 0 almost always; 1 when the story moves into the next day (e.g. sleeping until morning); more only for a time skip. "period": the time of day at the END of this turn, exactly one of: ${PERIOD_HOURS}. Keep the "time" clock inside that period. Let time flow naturally with events.
 9. "choices": 3 short suggestions (Thai, under 70 chars) of what the protagonist could do next, written as plain strings in the player format (speech in "...", actions without quotes).
-10. "memory": null on most turns. Only when something important happened this turn (new secret, promise, relationship change, big event), give a rewritten compact Thai summary (under 200 words) of important facts so far: events, promises, secrets, relationship state. After each secret or private event, note who knows it, e.g. (รู้: ${S.cast[0].name}, ${S.cast[1].name}).
+10. "memory": null on most turns. Only when something important happened this turn (new secret, promise, relationship change, big event), give a rewritten compact Thai summary (under 200 words) of important facts so far: events, promises, secrets, relationship state. After each secret or private event, note who knows it, e.g. (รู้: ${S.cast[0].name}, ${(S.cast[1]||S.cast[0]).name}).
 10b. "char_notes": only for characters whose relationship or revealed info changed this turn: {"name":"updated Thai note under 50 words: what the protagonist now knows about her and where they stand"}. Otherwise {}.
 12. KNOWLEDGE (very important): every character knows ONLY what they personally witnessed (were in the scene), overheard, were told on-screen by someone, or what is public/common knowledge. Private talks, secrets, kisses and intimate moments stay with the people who were there. A character who was not present must NOT mention, hint at, react to or "sense" it, and must not act on it. Information spreads only if the story shows it spreading (someone tells, a photo leaks, someone overhears, gossip); if that happens, make it explicit in a narration or dialogue. Use the [ฉาก …] markers in RECENT CHAT and the KNOWS list to check who knows what before writing each character's line. When a character is lying or hiding something, they keep hiding it.
    SECRET ACTIONS: when the protagonist does something secretly (แอบ, ลับ ๆ, กระซิบ, behind someone's back) or privately by phone, chat, LINE, message, email or by handing something over quietly, ONLY the person he deals with knows, even if others are in the same room. Lines marked [ลับ] in RECENT CHAT are such secrets. The same applies to what other characters do or say in private. Nobody else may mention, guess or react to it until the story shows how they found out. Never use narration to give a character knowledge they could not have.
@@ -424,7 +424,7 @@ Rules:
 Before writing items, fill "knowledge_check" (Thai, under 60 words): for each character who will speak this turn, the recent secrets or private events they do NOT know. Then make sure none of their lines reveal or hint at those.
 
 Return ONLY JSON:
-{"knowledge_check":"...","items":[{"type":"narration","text":"..."},{"type":"char","name":"${S.cast[0].name}","pose":"normal","text":"กอดอก เหลือบมอง \"...\""}],"choices":["ยิ้มบาง ๆ \"ขอบคุณนะ\""],"affection_change":{"${S.cast[1].name}":2},"location":"${S.startLoc}","time":"...","days_passed":0,"period":"เย็น","memory":"...","char_notes":{},"present":["${S.cast[0].name}"],"knows":{}}`;
+{"knowledge_check":"...","items":[{"type":"narration","text":"..."},{"type":"char","name":"${S.cast[0].name}","pose":"normal","text":"กอดอก เหลือบมอง \"...\""}],"choices":["ยิ้มบาง ๆ \"ขอบคุณนะ\""],"affection_change":{"${(S.cast[1]||S.cast[0]).name}":2},"location":"${S.startLoc}","time":"...","days_passed":0,"period":"เย็น","memory":"...","char_notes":{},"present":["${S.cast[0].name}"],"knows":{}}`;
 
 
 // ================= STORIES =================
@@ -645,6 +645,38 @@ const MORE_STORIES=[
    ["ek","คุณภาคย์","ภาคย์",35,"เจ้าของกลุ่มทุน · เจ้านายของธารา","สุภาพ เย็นชา ได้ทุกอย่างที่อยากได้","มีเหตุผลส่วนตัวที่ต้องการที่ดินผืนนี้",10]]})
 ];
 STORIES.push(...MORE_STORIES);
+// ================= MATCH: dating-app chat with a new mystery woman every playthrough =================
+const MATCH_IMGS=["lil","may","rose","taem","dao","ja","fern"];
+const MATCH_NAMES=["มายด์","พิมพ์","เกรซ","ขิง","มินนี่","แพรวา","ณิชา","ปลาย","ไอซ์","จีน่า","ออม","มุก","ฟ้าใส","ข้าวฟ่าง","เพลงพิณ","ลินดา","วาว","อันนา","ชมพู่","ทิวา"];
+const MATCH_SEEDS=["เธอเป็นนักแสดงซีรีส์ที่กำลังดัง ใช้แอปด้วยรูปที่ไม่มีใครจำได้","เธอคือหัวหน้าคนใหม่ที่ตัวเอกจะได้เจอที่ทำงานเร็ว ๆ นี้","เธอเพิ่งหนีงานแต่งที่ครอบครัวจัดให้","เธอเป็นนักเขียนนิยายที่เก็บเรื่องจากคนที่คุยในแอป","เธอเคยเรียนที่เดียวกับตัวเอกและจำเขาได้ตั้งแต่เห็นโปรไฟล์","เธอเป็นทายาทธุรกิจใหญ่ที่อยากเจอคนที่ไม่รู้ว่าเธอรวย","เธอเป็นหมอเวรดึกที่คุยได้แค่ตอนดึก ๆ และกำลังหมดไฟ","เธอมีแฟนเก่าที่ยังตามรังควาน","เธอเพิ่งกลับจากต่างประเทศและยังไม่แน่ใจว่าจะอยู่ไทยต่อ","เธอเป็นเพื่อนบ้านคอนโดเดียวกันที่ตัวเอกไม่เคยสังเกต","เธอเป็นดีเจหรือนักร้องกลางคืนที่ใช้ชีวิตสองด้าน","เธอเป็นนักสืบประกันที่ใช้แอปเพื่อสืบเรื่องบางอย่าง"];
+const MATCH_STORY={id:"match",title:"แมตช์ปริศนา",tag:"แชทหาคู่ · สาวปริศนาคนใหม่ทุกครั้งที่เริ่ม · เรื่องไม่มีวันจบ",
+  blurb:"ปัดขวาแล้วแมตช์กับเธอ คุยแชทไปเรื่อย ๆ ค่อย ๆ รู้ว่าเธอเป็นใคร เริ่มใหม่ทีไรก็ได้เจอคนใหม่",
+  syn:["ดึกคืนหนึ่งคุณปัดขวาโปรไฟล์ที่มีแค่ชื่อ อายุ และรูปเดียว แล้ว ",["แมตช์"]," ทันที เธอทักมาก่อนด้วยประโยคแปลก ๆ ที่ทำให้คุณวางมือถือไม่ลง ไม่มีใครรู้ว่าเธอเป็นใคร ",["ภูมิหลังของเธอถูกสุ่มใหม่ทุกครั้ง"]," ที่คุณเริ่มเล่น"],
+  cast:[{id:"mystery",name:"สาวปริศนา",nick:"???",role:"คนที่แมตช์กับคุณ",desc:"เริ่มเล่นใหม่ทีไร เธอจะเป็นคนใหม่ที่มีเรื่องราวต่างกัน",color:"#7a3b52",lead:true,start:10,look:"",age:24}],
+  profiles:{mystery:{bio:"ยังไม่รู้อะไรเกี่ยวกับเธอเลย คุยไปเรื่อย ๆ แล้วจะรู้จักเธอมากขึ้น",traits:"ปริศนา"}},
+  locs:ARR_LOCS.map(l=>({...l,th:{bed_sky:"ห้องนอนของคุณ (คุยแชท)",condo:"คอนโดของคุณ",bar:"บาร์ที่นัดเจอกัน",rooftop:"รูฟท็อปเดทแรก",studio:"คาเฟ่เงียบ ๆ ที่เธอชอบ",garden:"สวนสาธารณะยามเย็น",shop:"ตลาดกลางคืน",car:"ในรถ",clinic:"โรงพยาบาล",ballroom:"งานปาร์ตี้",mansion:"บ้านของเธอ",bed_moon:"ห้องนอนของเธอ",bed_sea:"ทริปทะเล",bed_lake:"ทริปภูเขา"}[l.id]||l.th})),
+  bible:"",chapters:["แมตช์"],coverLoc:"bed_sky",startLoc:"bed_sky",startTime:"คืนวันศุกร์ · 23:40",
+  hero:"เพศชาย (พระเอก)",namePh:"เช่น ภูมิ",traitPh:"เช่น ขี้เล่น พิมพ์เก่ง ใจอ่อน",ideaPh:"เช่น ผมเพิ่งเลิกกับแฟน / ผมโหลดแอปเพราะเพื่อนแกล้ง",
+  affNote:"Only she has affection. Start cautious; she warms up slowly.",
+  romanceNote:"This story has ONLY two characters: the protagonist and her. Do not introduce other named characters who speak; others may be mentioned in passing only.",
+  opening:"",saveKey:"match-save-v1",imgPrefix:""};
+STORIES.push(MATCH_STORY);
+function matchGirl(m){return{id:m.img,name:m.name,nick:m.name,role:"แมตช์ในแอป · "+m.age,desc:"สาวปริศนาที่คุณแมตช์ด้วย",color:"#7a3b52",lead:true,start:10,look:"",age:m.age}}
+function applyMatch(){if(S.id!=="match")return;
+  const st=MATCH_STORY;
+  if(!G||!G.match){st.cast=[st.cast.find(c=>c.id==="mystery")||st.cast[0]];CAST=st.cast;return}
+  const m=G.match;const c=matchGirl(m);st.cast=[c];CAST=st.cast;
+  st.profiles={[c.id]:{bio:(G.notes&&G.notes[c.name])||"ยังรู้จักเธอไม่มาก คุยต่อไปเรื่อย ๆ",traits:"คนที่คุณแมตช์ในแอป"}};
+  st.bible=`ชื่อเรื่อง: แมตช์ปริศนา (นิยายรักแชทหาคู่)
+ฉาก: กรุงเทพฯ ปัจจุบัน ตัวเอกกับเธอแมตช์กันในแอปหาคู่ คุยกันผ่านแชทในแอป
+ตัวละครมีแค่ 2 คน: ตัวเอก (ชาย ผู้เล่นบังคับ) และ ${m.name} (หญิง อายุ ${m.age}) ห้ามมีตัวละครอื่นมีบทพูด
+ช่วงแรกทั้งคู่คุยกันผ่านแชทเท่านั้น: ข้อความ char ของ${m.name} คือข้อความแชทที่เธอพิมพ์ (การกระทำนอกเครื่องหมายคำพูดคือสิ่งที่ตัวเอกเห็นในแชท เช่น ส่งสติกเกอร์ ส่งรูป พิมพ์อยู่… แล้วลบ) ส่วนบรรยายคือโลกของตัวเอกขณะคุย
+ข้อความของผู้เล่นในเครื่องหมายคำพูดคือข้อความที่ตัวเอกพิมพ์ส่งในแชท จนกว่าทั้งคู่จะนัดเจอกันตัวจริง ซึ่งต้องค่อย ๆ เกิดเมื่อเธอไว้ใจมากพอ หรือผู้เล่นพาไป
+ภูมิหลังลับของเธอ (ผู้เล่นไม่รู้ เผยทีละน้อยตามกฎ slow-burn ห้ามบอกตรง ๆ ช่วงแรก): ${G.hidden||"(ให้คิดขึ้นในตาแรกโดยอิงจากแนวทาง: "+m.seed+")"}
+เธอเป็นผู้ใหญ่อายุ 20 ขึ้นไป มีชีวิต งาน เพื่อน และนิสัยของตัวเอง ไม่ได้ว่างตลอด บางทีตอบช้า หายไป หรือเปลี่ยนเรื่อง
+ไม่มีตอนจบ ความสัมพันธ์เดินต่อไปเรื่อย ๆ`;
+  st.opening=`(START) First write a SHORT Thai prologue in "prologue": {"title":"...","text":"..."} of about 250–400 Thai words in 3–5 paragraphs, second person (คุณ): the protagonist's lonely week, why he installed the dating app (use the player's ideas), swiping late at night, and the moment the screen shows "แมตช์แล้ว!" with ${m.name}, ${m.age}, whose profile shows one photo and one short intriguing bio line. ALSO return "hidden_profile": a Thai paragraph (80–150 words) that secretly defines her: full name, job, where she lives, family, personality, what she wants, why she is on the app, and one big secret based on: ${m.seed}. The player never sees it. Then in items: 2–4 chat messages from ${m.name} opening the conversation in her own voice (she messages first), ending in a way that invites a reply. Location ${st.startLoc}.`;
+}
 let S=STORIES[0],CAST=S.cast,LOCS=S.locs,CHAPTERS=S.chapters,LS=S.saveKey;
 // rename map for saves made before the 2026-12-20 cast change
 const ARR_RENAME={"ข้าวหอม":"เมย์","เมย์":"โรส","มีนา":"แตม","ริน":"เฟิร์น","เฌอแตม":"ดาว","ภาคิน":"เจฟ","ธาวิน":"เอก","พิมพ์ดาว":null};
@@ -663,7 +695,7 @@ function migrateArr(g){
   g.choices=(g.choices||[]).map(tx);
   g.castV=2;return g;
 }
-function loadStory(st){S=st;CAST=st.cast;LOCS=st.locs;CHAPTERS=st.chapters;LS=st.saveKey;G=readLS(LS,null);if(st.id==="arranged")G=migrateArr(G);if(G){G.aff=G.aff||{};CAST.forEach(c=>{if(!(c.name in G.aff))G.aff[c.name]=c.start})}history=[];
+function loadStory(st){S=st;CAST=st.cast;LOCS=st.locs;CHAPTERS=st.chapters;LS=st.saveKey;G=readLS(LS,null);if(st.id==="arranged")G=migrateArr(G);if(G){G.aff=G.aff||{};CAST.forEach(c=>{if(!(c.name in G.aff))G.aff[c.name]=c.start})}history=[];applyMatch();
   $("setup").reset();if(!G||!G.log||!G.log.length)fillHero(readLS(st.saveKey+"-hero",null));
   $("pname").placeholder=st.namePh;$("ptrait").placeholder=st.traitPh;$("pidea").placeholder=st.ideaPh;
   $("sTitle").textContent=st.title;$("sTag").textContent=st.tag;
@@ -827,6 +859,7 @@ $("setup").addEventListener("submit",e=>{
   G={v:1,p:{name,pron:$("ppron").value,trait:$("ptrait").value.trim(),idea:$("pidea").value.trim()},
      castV:2,log:[],aff:Object.fromEntries(CAST.map(c=>[c.name,c.start])),loc:S.startLoc,time:S.startTime,chapter:1,chapTitle:CHAPTERS[0],day:1,memory:"",choices:[],turn:0,ended:null,stage:{name:null,pose:"normal"},updated:Date.now()};
   history=[];
+  if(S.id==="match"){const pick=a=>a[Math.floor(Math.random()*a.length)];G.match={img:pick(MATCH_IMGS),name:pick(MATCH_NAMES),age:21+Math.floor(Math.random()*9),seed:pick(MATCH_SEEDS)};keepPro=null;applyMatch();G.aff={[CAST[0].name]:CAST[0].start}}
   try{localStorage.setItem(LS+"-hero",JSON.stringify(G.p))}catch(_){}
   $("setup").reset();
   show("chat");render();
@@ -1005,6 +1038,7 @@ async function turn(input){
     const items=Array.isArray(r?.items)?r.items:[];
     if(!items.length&&!r.prologue)throw{message:"empty"};
     if(r.prologue&&G.log.some(x=>x.t==="pro"))r.prologue=null;
+    if(S.id==="match"&&typeof r.hidden_profile==="string"&&r.hidden_profile.trim()&&!G.hidden){G.hidden=r.hidden_profile.trim().slice(0,1500);applyMatch()}
     if(r.prologue&&r.prologue.text){const pi={t:"pro",title:String(r.prologue.title||"").slice(0,60),text:String(r.prologue.text).slice(0,12000)};append(pi,true);if(TTS.auto)speakItem(pi,null,true);await wait(600)}
     if(typeof r.location==="string"&&LOCS.some(l=>l.id===r.location)&&r.location!==G.loc){G.loc=r.location;renderStage()}
     if(typeof r.time==="string"&&r.time.trim())G.time=r.time.trim().slice(0,40);
@@ -1106,8 +1140,8 @@ function confirmReset(b){
   b.replaceChildren(el("h3",null,"เริ่มเรื่องใหม่?"),el("p",null,"เรื่องที่เล่นอยู่จะถูกลบ ข้อมูลตัวเอก (ชื่อ นิสัย ไอเดีย) จะถูกกรอกไว้ให้เหมือนเดิม แก้ได้ก่อนกดเริ่ม"));
   const go=k=>{close();keepPro=k?pro:null;G=null;history=[];save(true);show("intro");fillHero(old&&old.p);setTimeout(()=>$("setup").scrollIntoView({behavior:"smooth"}),80)};
   const col=el("div");col.style.cssText="display:flex;flex-direction:column;gap:8px;margin-top:10px";
-  if(pro){const k=el("button","btn","เริ่มใหม่ ใช้ภูมิหลังและบทนำเดิม");k.type="button";k.onclick=()=>go(true);col.append(k)}
-  const y=el("button","btn"+(pro?" alt":""),pro?"เริ่มใหม่ ให้ AI แต่งภูมิหลังใหม่":"ลบและเริ่มใหม่");y.type="button";y.onclick=()=>go(false);
+  if(pro&&S.id!=="match"){const k=el("button","btn","เริ่มใหม่ ใช้ภูมิหลังและบทนำเดิม");k.type="button";k.onclick=()=>go(true);col.append(k)}
+  const y=el("button","btn"+(pro&&S.id!=="match"?" alt":""),S.id==="match"?"เริ่มใหม่ เจอสาวปริศนาคนใหม่":pro?"เริ่มใหม่ ให้ AI แต่งภูมิหลังใหม่":"ลบและเริ่มใหม่");y.type="button";y.onclick=()=>go(false);
   const n=el("button","btn alt","ยกเลิก");n.type="button";n.onclick=close;col.append(y,n);b.append(col);
 }
 const lastInput=()=>[...G.log].reverse().find(x=>["me","say","do","plot"].includes(x.t));
