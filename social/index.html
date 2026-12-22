@@ -132,11 +132,17 @@ article{padding-bottom:16px}
 .story .bar{border:0;background:#000}.story .bar textarea{background:#26272e;color:#fff}
 #toast{position:fixed;left:50%;bottom:calc(76px + var(--sb));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:14px;z-index:40;width:max-content;max-width:88vw;font-size:15px}
 #toast:empty{display:none}
+#banner{position:fixed;top:calc(8px + var(--st));left:0;right:0;margin:auto;width:min(94vw,520px);z-index:50}
+#banner button{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:10px 14px;border-radius:18px;background:var(--bg);border:1px solid var(--line);box-shadow:0 6px 24px #0005}
+#banner img{width:42px;height:42px;border-radius:50%;flex:none}
+#banner b,#banner span span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#banner b{font-weight:600}
 @media(prefers-reduced-motion:reduce){.pop,.typing i{animation:none}}
 </style>
 </head>
 <body>
 <div id="app"></div>
+<div id="banner" role="status"></div>
 <div id="toast" role="status"></div>
 <script>
 "use strict";
@@ -325,9 +331,9 @@ function slots(from,to){
         const x=new Date(d);x.setHours(wake,0,0,0);const at=+x+Math.random()*(bed-wake)*HR;
         if(at>from&&at<=to)out.push({kind,by:c.id,at})}}
   return out.sort((a,b)=>a.at-b.at).slice(-10)}
-// Friends write first about once a day. Those messages are written ahead and wait, hidden, in the chat until their time,
+// Friends write first once or twice a day. Those messages are written ahead and wait, hidden, in the chat until their time,
 // so they arrive (and notify) on time even when the app is closed.
-const HEYS=4,futureHeys=()=>Object.values(S.dm).flat().filter(m=>m.hey&&m.at>now());
+const HEYS=5,futureHeys=()=>Object.values(S.dm).flat().filter(m=>m.hey&&m.at>now());
 let heyHold=0;
 function planHeys(t){
   const js=S.jobs.filter(j=>j.k==="hey"),fut=futureHeys(),busy=new Set([...js.map(j=>j.id),...fut.map(m=>m.by)]);
@@ -335,7 +341,7 @@ function planHeys(t){
   if(js.length||busy.size>=HEYS)return;                       // one at a time
   const pool=people().filter(c=>!busy.has(c.id)).flatMap(c=>Array(1+Math.min(3,Math.floor((S.dm[c.id]||[]).filter(m=>m.by==="me").length/6))).fill(c));
   if(!pool.length)return;
-  const first=!Object.keys(S.dm).length,at=daytime(Math.max(t,...fut.map(m=>m.at))+(first?2+Math.random()*4:14+Math.random()*20)*HR);
+  const first=!Object.values(S.dm).flat().some(m=>m.hey),at=daytime(Math.max(t,...fut.map(m=>m.at))+(first?1+Math.random()*3:8+Math.random()*14)*HR);
   const j={k:"hey",id:any(pool).id,at,rev:0};S.jobs.push(j);save();run(j)}
 let ticking=false,tickErr="",tickHold=0;
 async function tick(force){
@@ -421,16 +427,31 @@ async function run(j){
 // ================= NOTIFICATIONS =================
 // Inside the Android app (../android) `Native` is the bridge to the phone. Upcoming messages are handed over with their times;
 // the phone's own alarm shows them, so nothing leaves the device and no server is needed.
-const NA=window.Native,pushOn=()=>!!NA&&NA.canNotify();
-const noteOf=ms=>({title:who(ms[0].by).name,body:ms.map(m=>m.text).join("\n").slice(0,400),icon:who(ms[0].by).img?"av/"+who(ms[0].by).img+".webp":"",hash:"#/dm/"+ms[0].by,tag:ms[0].g});
-const byBatch=ms=>Object.values(ms.reduce((o,m)=>((o[m.g]||=[]).push(m),o),{}));
+const NA=window.Native,phone=()=>NA?JSON.parse(NA.state()):null;      // {notify,exact,battery}
+const iconOf=id=>who(id).img?"av/"+who(id).img+".webp":"";
+const byBatch=ms=>Object.values(ms.reduce((o,m)=>((o[m.g||m.at]||=[]).push(m),o),{}));
+// Everything worth a notification whose time falls in (from, to]: chat messages, new posts, comments for the user.
+function notes(from,to){
+  const inn=x=>x.at>from&&x.at<=to&&x.by!=="me"&&!who(x.by).gone,o=[];
+  for(const ms of byBatch(Object.values(S.dm).flat().filter(inn))){const m=ms[0],all=S.dm[m.by].filter(x=>x.g===m.g&&x.at<=to);
+    o.push({at:ms.at(-1).at,ch:"chat",title:who(m.by).name,body:all.map(x=>x.text).join("\n").slice(0,400),icon:iconOf(m.by),hash:"#/dm/"+m.by,tag:String(m.g||m.at)})}
+  for(const p of S.posts.filter(inn))o.push({at:p.at,ch:"post",title:who(p.by).name+" โพสต์ใหม่",body:p.text.slice(0,300),icon:iconOf(p.by),hash:"#/p/"+p.id,tag:p.id});
+  for(const n of S.notif.filter(n=>n.k!=="like"&&inn(n)))o.push({at:n.at,ch:"post",title:who(n.by).name+(n.k==="reply"?" ตอบคุณ":" คอมเมนต์โพสต์ของคุณ"),body:n.text,icon:iconOf(n.by),hash:"#/p/"+n.post,tag:n.id});
+  return o.sort((a,b)=>a.at-b.at)}
 let pushSig="";
-function pushSync(){if(!NA)return;const l=JSON.stringify(byBatch(futureHeys()).map(ms=>({at:ms.at(-1).at,...noteOf(ms)})));if(l!==pushSig){pushSig=l;NA.schedule(l)}}
-window.onNotify=()=>route();                                  // the phone answered the permission question
-// app still alive in the background: show replies as they arrive
-let hidAt=0;
-function notifyHidden(){if(!NA)return;const t=now(),fresh=Object.values(S.dm).flat().filter(m=>m.by!=="me"&&!m.hey&&m.at>hidAt&&m.at<=t);hidAt=t;
-  for(const ms of byBatch(fresh))NA.show(JSON.stringify(noteOf(S.dm[ms[0].by].filter(m=>m.g===ms[0].g&&m.at<=t))))}
+function pushSync(){if(!NA)return;const l=JSON.stringify(notes(now(),Infinity).slice(0,80));if(l!==pushSig){pushSig=l;NA.schedule(l)}}
+window.onNotify=()=>route();                                  // back from a permission question
+let told=now(),kept=false;
+// app still alive in the background: show things as they arrive; in the foreground: a banner at the top
+function announce(){
+  const t=now(),l=notes(told,t);told=t;
+  if(NA){const busy=S.jobs.some(j=>!j.err)||notes(t,t+45e3).length>0;if(busy!==kept){kept=busy;NA.keepAlive(busy)}}   // finish an answer after the app is left
+  if(document.hidden){if(NA)l.forEach(n=>NA.show(JSON.stringify(n)));return}
+  const n=l.filter(n=>n.hash!==location.hash&&!(n.ch==="post"&&n.hash.startsWith("#/p/")&&/^(#\/?)?$/.test(location.hash)&&n.title.endsWith("โพสต์ใหม่"))).pop();
+  if(n)banner(n)}
+let banT;function banner(n){const e=$("#banner");clearTimeout(banT);
+  e.replaceChildren(h("button",{onclick:()=>{e.replaceChildren();location.hash=n.hash}},n.icon?h("img",{src:n.icon,alt:""}):null,h("span",null,h("b",null,n.title),h("span",null,n.body))));
+  banT=setTimeout(()=>e.replaceChildren(),6000)}
 
 // ================= UI HELPERS =================
 const $=s=>document.querySelector(s);
@@ -534,7 +555,7 @@ const V={
     if(!id){const list=h("div"),up=()=>{
         const l=people().map(c=>({c,last:vis(S.dm[c.id]).slice(-1)[0]})).sort((a,b)=>(b.last?.at||0)-(a.last?.at||0));
         list.replaceChildren(...l.map(({c,last})=>{const n=unreadDM(c.id);return h("button",{class:"row"+(n?" un":""),onclick:()=>go("dm/"+c.id)},avatar(c.id,54),h("div",{class:"t"},h("div",{class:"name"},c.name),h("p",{class:"dim"},last?(last.by==="me"?"คุณ: ":"")+last.text:"ทักไปคุยได้เลย")),last?h("span",{class:"dim"},ago(last.at)):null,n?h("span",{class:"dot"}):null)}))};
-      return{els:[h("header",{class:"top"},h("h1",null,"แชต")),h("main",null,NA&&!pushOn()?h("div",{class:"note",style:"margin-top:14px"},"ให้มือถือแจ้งเตือนเมื่อเพื่อนทักมา แม้ปิดแอปอยู่",h("br"),h("button",{onclick:()=>NA.askNotify()},"เปิดแจ้งเตือน")):null,list)],up,nav:"dm"}}
+      return{els:[h("header",{class:"top"},h("h1",null,"แชต")),h("main",null,phoneNote(),list)],up,nav:"dm"}}
     const c=who(id);if(c.gone||id==="me")return V.gone();
     const box=h("div",{class:"chat"}),m=h("main",null,box);let n=-1;
     const up=()=>{
@@ -586,7 +607,9 @@ const V={
       CFG={...CFG,key,model:sel.value,models:l};writeLS("gemini-cfg-v1",CFG);S.jobs.forEach(j=>run(j));toast("บันทึกแล้ว");go("");tick(true)}},
       h("h2",null,"Gemini"),h("p",{class:"hint"},"ใช้ key เดียวกับเกมนิยายได้ ใส่ครั้งเดียว ขอ key ฟรีได้ที่ ",h("a",{href:"https://aistudio.google.com/apikey",target:"_blank",rel:"noopener"},"aistudio.google.com/apikey")),
       h("label",null,"API key",k),h("label",null,"โมเดล",sel),st,h("button",{class:"btn"},"บันทึก"),
-      ...(NA?[h("h2",null,"แจ้งเตือนแชต"),h("p",{class:"hint"},"มือถือจะแจ้งเตือนเมื่อเพื่อนทักมา แม้ปิดแอปอยู่ เวลาอาจคลาดได้ไม่กี่นาที"),h("button",{class:"btn alt",type:"button",onclick:()=>NA.askNotify()},pushOn()?"ตั้งค่าการแจ้งเตือน":"เปิดแจ้งเตือน")]:[]),
+      ...(NA?(p=>[h("h2",null,"แจ้งเตือน"),h("p",{class:"hint"},"แจ้งเมื่อเพื่อนทักมา โพสต์ใหม่ หรือคอมเมนต์คุณ แม้ปิดแอปอยู่"),
+        [[p.notify,"การแจ้งเตือน",()=>NA.askNotify()],[p.exact,"แจ้งตรงเวลา",()=>NA.askExact()],[p.battery,"ทำงานเบื้องหลัง",()=>NA.askBattery()]].map(([ok,t,fn])=>h("button",{class:"btn alt",type:"button",onclick:fn},t+(ok?": เปิดแล้ว":": ปิดอยู่ แตะเพื่อเปิด"))),
+        h("button",{class:"btn alt",type:"button",onclick:()=>{NA.test();toast("กดปุ่มโฮมออกจากแอปตอนนี้ อีก 10 วินาทีจะมีแจ้งเตือน")}},"ทดสอบแจ้งเตือน")])(phone()):[]),
       h("h2",null,"เกี่ยวกับแอปนี้"),h("p",{class:"hint"},"เพื่อนทุกคนในนี้เป็น AI ไม่มีคนจริงเห็นโพสต์ของคุณ โพสต์และแชตเก็บในเครื่องนี้เท่านั้น ข้อความที่คุณเขียนจะถูกส่งให้ Gemini เพื่อสร้างคำตอบ เพื่อนๆ ใช้ชีวิตตามเวลาจริง โพสต์รวมกันราววันละ 2-3 ครั้ง และเดินต่อแม้ปิดแอป"),
       h("h2",null,"เริ่มเกมใหม่"),h("p",{class:"hint"},"เพื่อนชุดนี้จะอยู่ไปเรื่อยๆ จนกว่าจะกดปุ่มนี้ แล้วแอปจะสุ่มเพื่อนใหม่ 5 คน ทั้งหน้าตา ชื่อ อาชีพ และนิสัย โพสต์และแชตของรอบนี้จะหายไป โปรไฟล์ของคุณยังอยู่"),
       h("button",{class:"btn alt",type:"button",onclick:async()=>{if(!confirm("เริ่มเกมใหม่? เพื่อน โพสต์ แชต และความจำของรอบนี้จะถูกลบ ย้อนกลับไม่ได้"))return;
@@ -595,6 +618,8 @@ const V={
     return{els:[headBar("ตั้งค่า"),h("main",null,f)]}},
   gone(){return{els:[headBar("ไม่พบหน้านี้"),h("main",null,h("p",{class:"empty"},"โพสต์หรือบัญชีนี้ถูกลบไปแล้ว"))]}}
 };
+function phoneNote(){const p=phone();if(!p||(p.notify&&p.exact&&p.battery))return null;
+  return h("div",{class:"note",style:"margin-top:14px"},p.notify?"มือถืออาจปิดแอปนี้เพื่อประหยัดแบต ทำให้แจ้งเตือนช้าหรือไม่มา":"การแจ้งเตือนยังปิดอยู่",h("br"),h("button",{onclick:()=>p.notify?p.exact?NA.askBattery():NA.askExact():NA.askNotify()},p.notify?"อนุญาตให้ทำงานเบื้องหลัง":"เปิดแจ้งเตือน"))}
 const avatarBig=id=>h("div",{style:"display:grid;place-items:center;margin-bottom:12px"},avatar(id,96));
 function form(title,o,upKey,fields,onSave,onDel){
   let file=null;const ins=fields.map(([k,l,max,multi])=>[k,h(multi?"textarea":"input",{id:"f-"+k,maxLength:max,value:o[k]||"",...(k==="age"?{inputMode:"numeric"}:{})}),l]);
@@ -638,10 +663,10 @@ function route(){
 function drawNav(){if(cur.nav===undefined)return;const n=nav(cur.nav);if(n.outerHTML===navSig)return;navSig=n.outerHTML;$("#app>.nav")?.remove();$("#app").append(n)}
 function refresh(){if(!cur)return;cur.up?.();drawNav()}
 addEventListener("hashchange",()=>{hist++;route()});
-document.addEventListener("visibilitychange",()=>{if(document.hidden)hidAt=now();else{refresh();tick()}});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){told=now();refresh();tick()}});
 let active=now();for(const e of["pointerdown","keydown","touchmove","wheel"])addEventListener(e,()=>active=now(),{passive:true});
 let lastSig="";
-setInterval(()=>{if(document.hidden)return void notifyHidden();                       // scheduled comments/messages appear when their time comes
+setInterval(()=>{announce();if(document.hidden)return;                       // scheduled comments/messages appear when their time comes
   const t=now(),cnt=a=>vis(a).length;
   const sig=[cnt(S.posts),cnt(S.stories),cnt(S.notif),S.posts.reduce((a,p)=>a+cnt(p.cs)+likers(p).length,0),Object.values(S.dm).reduce((a,d)=>a+cnt(d),0),Math.floor(t/MIN)].join();
   if(sig!==lastSig){lastSig=sig;refresh()}

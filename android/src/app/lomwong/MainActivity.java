@@ -7,6 +7,7 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.view.View;
 import android.webkit.JavascriptInterface;
@@ -26,6 +27,7 @@ public class MainActivity extends Activity {
     // Reserved by Android for bundled assets; never reaches the network.
     static final String HOST = "appassets.androidplatform.net", HOME = "https://" + HOST + "/social/index.html";
     static volatile boolean visible;
+    private volatile boolean asking;
     private WebView web;
     private ValueCallback<Uri[]> picking;
 
@@ -53,14 +55,16 @@ public class MainActivity extends Activity {
 
     private static String hash(Intent i) {
         String h = i == null ? null : i.getStringExtra("hash");
-        return h != null && h.matches("#/dm/\\w+") ? h : "";
+        return h != null && h.matches("#/(dm|p)/\\w+") ? h : "";
     }
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         String h = hash(i);
         if (!h.isEmpty()) web.evaluateJavascript("location.hash='" + h + "'", null);
     }
-    @Override protected void onResume() { super.onResume(); visible = true; Alarm.clear(this); }
+    @Override protected void onResume() { super.onResume(); visible = true; Alarm.clear(this);
+        if (asking) { asking = false; web.evaluateJavascript("window.onNotify&&onNotify()", null); }
+    }
     @Override protected void onPause() { visible = false; super.onPause(); }
     @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
     // Leave the page alive in the background, so an answer already on its way still arrives.
@@ -72,8 +76,10 @@ public class MainActivity extends Activity {
         getPreferences(0).edit().putBoolean("asked", true).apply();
         if (Build.VERSION.SDK_INT >= 33 && !granted() && (!asked || shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)))
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
-        else if (asked)
+        else if (asked) {
+            asking = true;
             startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+        }
     }
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
         web.evaluateJavascript("window.onNotify&&onNotify()", null);
@@ -87,7 +93,22 @@ public class MainActivity extends Activity {
     }
 
     private class Bridge {
-        @JavascriptInterface public boolean canNotify() { return granted(); }
+        @JavascriptInterface public String state() {
+            return "{\"notify\":" + granted() + ",\"exact\":" + Alarm.exact(MainActivity.this) + ",\"battery\":" + getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName()) + "}";
+        }
+        @JavascriptInterface public void askExact() { if (Build.VERSION.SDK_INT >= 31) open(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM); }
+        @JavascriptInterface public void askBattery() { open(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS); }
+        @JavascriptInterface public void test() { Alarm.test(getApplicationContext()); }
+        /** Holds the process awake for the minute or so Android allows after leaving, so a reply being written can arrive. */
+        @JavascriptInterface public void keepAlive(boolean on) {
+            Intent i = new Intent(MainActivity.this, Keep.class);
+            try { if (on) startService(i); else stopService(i); } catch (IllegalStateException e) { /* already in the background */ }
+        }
+        private void open(String action) {
+            asking = true;
+            try { startActivity(new Intent(action, Uri.parse("package:" + getPackageName()))); }
+            catch (RuntimeException e) { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); }
+        }
         @JavascriptInterface public void askNotify() { runOnUiThread(new Runnable() { public void run() { ask(); } }); }
         @JavascriptInterface public void schedule(String list) { Alarm.schedule(getApplicationContext(), list); }
         @JavascriptInterface public void show(String note) { if (!visible) Alarm.show(getApplicationContext(), note); }
