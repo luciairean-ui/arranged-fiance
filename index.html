@@ -159,6 +159,16 @@ header.bar{background:var(--wine);color:#fff;display:flex;align-items:center;gap
 .hint{font-size:12px;color:var(--mute);margin:0 4px 6px}
 .compose{display:flex;gap:8px;align-items:flex-end}
 .compose textarea{min-height:46px;max-height:140px;border-radius:22px;padding:11px 16px;resize:none}
+.stkBtn{width:44px;height:46px;border-radius:50%;font-size:24px;flex:none;background:transparent;display:none}
+.chatmode .stkBtn{display:block}
+#stkPanel{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px 0;max-height:34vh;overflow:auto}
+#stkPanel[hidden]{display:none}
+#stkPanel button{background:var(--card,#fff);border-radius:14px;padding:6px 2px;font-size:30px;line-height:1.1}
+#stkPanel button small{display:block;font-size:11px;color:var(--muted,#777)}
+.stk{align-self:flex-start;text-align:center;padding:4px 6px}
+.stk .e{font-size:64px;line-height:1.1;display:block}
+.stk small{font-size:12px;opacity:.75}
+.me.stkMe{background:none;color:inherit;align-self:flex-end}
 .send{width:48px;height:48px;border-radius:50%;background:var(--red);color:#fff;font-size:20px;flex:none}
 .send:disabled{opacity:.45}
 
@@ -275,7 +285,9 @@ header.bar{background:var(--wine);color:#fff;display:flex;align-items:center;gap
   <div class="dock"><div>
     <div id="choices"></div>
     <p class="hint" id="hint">พิมพ์ "ในเครื่องหมายคำพูด" = พูด · ไม่มีเครื่องหมาย = การกระทำหรือเล่าเหตุการณ์</p>
+    <div id="stkPanel" hidden></div>
     <form class="compose" id="compose">
+      <button class="stkBtn" id="stkBtn" type="button" aria-label="สติกเกอร์">😊</button>
       <textarea id="draft" rows="1" placeholder='เช่น ยื่นแก้วให้เธอ "ดื่มก่อนสิ"' data-ph='เช่น ยื่นแก้วให้เธอ "ดื่มก่อนสิ"' aria-label="ข้อความ"></textarea>
       <button class="send" id="send" type="submit" aria-label="ส่ง">➤</button>
     </form>
@@ -431,6 +443,7 @@ ${S.chatMode?`CHAT MODE (overrides rules 2, 3, 3b, 9 and the format examples): t
 - Everything the player sends is a chat message he typed to her (no quotes needed). It is NOT narration or action.
 - Return ONLY items of type "char" from ${S.cast[0].name}. NO narration items, NO doc items, NO action descriptions, NO quotation marks. Each item.text is exactly the message she types: natural casual Thai chat, short, with emoji, 555, typos or stickers written as emoji when it fits her. Use 1–4 items (separate bubbles). Set pose by her mood.
 - She has her own life: sometimes replies late, sends one word, or changes the topic. She may describe a photo she sends as [รูป: …].
+- STICKERS: she can send a LINE-style sticker as its own item whose whole text is exactly "[สติกเกอร์: <1-2 emoji> <short Thai caption>]", e.g. "[สติกเกอร์: 🐱👋 แมวโบกมือ]". Use them naturally, not every turn. When the player sends "[สติกเกอร์: …]" it means he sent that sticker; react to it like a real person.
 - "choices": 3 short messages the protagonist could type, plain text, no quotes, no action words.
 - "location": keep ${S.startLoc} unless the player clearly says he is somewhere else.
 `:""}
@@ -689,6 +702,12 @@ function applyMatch(){if(S.id!=="match")return;
   st.opening=`(START) This is chat mode: do NOT write a prologue. Return "hidden_profile": a Thai paragraph (80–150 words) that secretly defines her: full name, job, where she lives, family, personality, what she wants, why she is on the app, and one big secret based on: ${m.seed}. The player never sees it. Then in items: 1–3 chat messages from ${m.name}: they just matched in the dating app late at night, and she messages first in her own voice, ending in a way that invites a reply.`;
   st.openingOld=`(START) First write a SHORT Thai prologue in "prologue": {"title":"...","text":"..."} of about 250–400 Thai words in 3–5 paragraphs, second person (คุณ): the protagonist's lonely week, why he installed the dating app (use the player's ideas), swiping late at night, and the moment the screen shows "แมตช์แล้ว!" with ${m.name}, ${m.age}, whose profile shows one photo and one short intriguing bio line. ALSO return "hidden_profile": a Thai paragraph (80–150 words) that secretly defines her: full name, job, where she lives, family, personality, what she wants, why she is on the app, and one big secret based on: ${m.seed}. The player never sees it. Then in items: 2–4 chat messages from ${m.name} opening the conversation in her own voice (she messages first), ending in a way that invites a reply. Location ${st.startLoc}.`;
 }
+const STICKERS=[["😘","ส่งจูบ"],["🥰","รักเลย"],["😆","ขำมาก"],["🤣","ฮาสุดๆ"],["😳","เขิน"],["🥺","อ้อน"],["😴","ง่วงแล้ว"],["🌙","ฝันดีนะ"],["☀️","อรุณสวัสดิ์"],["👋","หวัดดี"],["🤗","กอดๆ"],["❤️","หัวใจ"],["😏","อมยิ้มเจ้าเล่ห์"],["😤","งอน"],["😢","เศร้า"],["🙏","ขอบคุณ"],["🍻","ไปดื่มกัน"],["☕","ไปกินกาแฟ"],["👀","จ้องอยู่นะ"],["🐱","แมวทักทาย"]];
+const STK_RE=/^\[สติ(?:ก|๊ก)เกอร์\s*[:：]\s*(.+?)\]$/;
+function stickerNode(txt,me){const m=String(txt).trim().match(STK_RE);if(!m)return null;const body=m[1];
+  const emo=(body.match(/\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*/gu)||[]).slice(0,3).join("")||"💬";
+  const label=body.replace(/\p{Extended_Pictographic}|\uFE0F|\u200D/gu,"").trim();
+  const d=el("div",me?"me stkMe stk":"stk");d.append(el("span","e",emo));if(label)d.append(el("small",null,label));return d}
 let S=STORIES[0],CAST=S.cast,LOCS=S.locs,CHAPTERS=S.chapters,LS=S.saveKey;
 // rename map for saves made before the 2026-12-20 cast change
 const ARR_RENAME={"ข้าวหอม":"เมย์","เมย์":"โรส","มีนา":"แตม","ริน":"เฟิร์น","เฌอแตม":"ดาว","ภาคิน":"เจฟ","ธาวิน":"เอก","พิมพ์ดาว":null};
@@ -907,6 +926,7 @@ function itemNode(it){
   if(it.t==="plot")return el("div","nar plot",it.text);
   if(it.t==="doc"){const d=el("div","doc");d.append(el("b",null,"📄 "+(it.title||"เอกสาร")),document.createTextNode(it.text));if(canSpeak)d.append(spkButton(it));return d}
   if(it.t==="chap")return el("div","chap",it.text);
+  if(it.t==="me"&&S.chatMode&&stickerNode(it.text,1))return stickerNode(it.text,1);
   if(it.t==="me"){const d=el("div","me");d.append(rich(it.text));return d}
   if(it.t==="say")return el("div","me",it.text);
   if(it.t==="do")return el("div","me act",it.text);
@@ -917,6 +937,7 @@ function itemNode(it){
   if(it.t==="char"){
     const m=el("div","msg");const c=castBy(it.name);
     const a=el("div","av");a.append(c?portrait(c,it.pose):silhouette("#6a5a60"));m.append(a);
+    const sk=S.chatMode&&stickerNode(chatText(it.text));if(sk){m.append(sk);return m}
     const b=el("div","bub");b.append(el("span","n",it.name),rich(it.text));if(canSpeak)b.append(spkButton(it));m.append(b);return m}
   const n=el("div","nar",it.text||"");if(canSpeak)n.append(spkButton(it));return n;
 }
@@ -955,6 +976,8 @@ function setMode(){}
 const dr=$("draft");
 dr.addEventListener("input",()=>{dr.style.height="auto";dr.style.height=Math.min(140,dr.scrollHeight)+"px";snap()});
 dr.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&matchMedia("(pointer:fine)").matches){e.preventDefault();$("compose").requestSubmit()}});
+$("stkPanel").append(...STICKERS.map(([e,l])=>{const b=el("button");b.type="button";b.append(e,el("small",null,l));b.onclick=()=>{$("stkPanel").hidden=true;if(!busy&&!G.ended)send(`[สติกเกอร์: ${e} ${l}]`)};return b}));
+$("stkBtn").onclick=()=>{$("stkPanel").hidden=!$("stkPanel").hidden};
 $("compose").addEventListener("submit",e=>{e.preventDefault();const t=dr.value.trim();if(!t||busy||G.ended)return;dr.value="";dr.style.height="";send(t)});
 
 function send(text){stopSpeak();
@@ -1069,7 +1092,7 @@ async function turn(input){
       if(S.chatMode&&it.type!=="char")continue;
       if(it.type==="char"){
         if(S.chatMode){const msg=chatText(text);
-          const c0=CAST[0];for(const line of msg.split(/\n+/).map(x=>x.trim()).filter(Boolean)){const ci={t:"char",name:c0.name,pose:POSES.some(p=>p.id===it.pose)?it.pose:"normal",text:line};append(ci,true);if(TTS.auto)speakItem(ci,null,true);G.stage={name:c0.name,pose:ci.pose};renderStage();await wait(Math.min(900,250+line.length*6))}
+          const c0=CAST[0];for(const line of msg.split(/\n+/).map(x=>x.trim()).filter(Boolean)){const ci={t:"char",name:c0.name,pose:POSES.some(p=>p.id===it.pose)?it.pose:"normal",text:line};append(ci,true);if(TTS.auto&&!STK_RE.test(line))speakItem(ci,null,true);G.stage={name:c0.name,pose:ci.pose};renderStage();await wait(Math.min(900,250+line.length*6))}
           continue}
         const name=String(it.name||"?").slice(0,24);const pose=POSES.some(p=>p.id===it.pose)?it.pose:"normal";
         const ci={t:"char",name,pose,text};append(ci,true);if(TTS.auto)speakItem(ci,null,true);
