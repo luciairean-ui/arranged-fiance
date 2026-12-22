@@ -108,6 +108,10 @@ header.bar{background:var(--wine);color:#fff;display:flex;align-items:center;gap
 .stage .who .nm{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.75));color:#fff;font:500 14px Mitr,sans-serif;padding:16px 8px 5px}
 #log{flex:1;overflow-y:auto;padding:14px 12px 8px}
 .inner{max-width:760px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:8px}
+.chatmode .msg .bub .n{display:none}
+.chatmode .msg .bub{border-radius:18px 18px 18px 6px;padding:8px 14px}
+.chatmode .me{border-radius:18px 18px 6px 18px;font-style:normal}
+.chatmode .nar:not(.toast){display:none}
 .doc{align-self:stretch;margin:4px 6px;background:#f6efe2;color:#2b2420;border-radius:10px;padding:12px 14px;box-shadow:0 4px 14px rgba(0,0,0,.35);border-left:5px solid #b8933f;white-space:pre-wrap;font-size:14.5px;line-height:1.6}
 .doc b{display:block;font-family:Mitr,sans-serif;font-weight:500;font-size:15px;margin-bottom:6px;color:#5a3c14}
 .nar{align-self:center;text-align:center;font-style:italic;color:var(--mute);font-size:15px;max-width:94%;padding:4px 8px;white-space:pre-wrap}
@@ -270,9 +274,9 @@ header.bar{background:var(--wine);color:#fff;display:flex;align-items:center;gap
   <div id="log"><div class="inner" id="feed"></div></div>
   <div class="dock"><div>
     <div id="choices"></div>
-    <p class="hint">พิมพ์ "ในเครื่องหมายคำพูด" = พูด · ไม่มีเครื่องหมาย = การกระทำหรือเล่าเหตุการณ์</p>
+    <p class="hint" id="hint">พิมพ์ "ในเครื่องหมายคำพูด" = พูด · ไม่มีเครื่องหมาย = การกระทำหรือเล่าเหตุการณ์</p>
     <form class="compose" id="compose">
-      <textarea id="draft" rows="1" placeholder='เช่น ยื่นแก้วให้เธอ "ดื่มก่อนสิ"' aria-label="ข้อความ"></textarea>
+      <textarea id="draft" rows="1" placeholder='เช่น ยื่นแก้วให้เธอ "ดื่มก่อนสิ"' data-ph='เช่น ยื่นแก้วให้เธอ "ดื่มก่อนสิ"' aria-label="ข้อความ"></textarea>
       <button class="send" id="send" type="submit" aria-label="ส่ง">➤</button>
     </form>
   </div></div>
@@ -423,6 +427,13 @@ Rules:
 
 Before writing items, fill "knowledge_check" (Thai, under 60 words): for each character who will speak this turn, the recent secrets or private events they do NOT know. Then make sure none of their lines reveal or hint at those.
 
+${S.chatMode?`CHAT MODE (overrides rules 2, 3, 3b, 9 and the format examples): this is a pure text chat like LINE between the protagonist and ${S.cast[0].name}.
+- Everything the player sends is a chat message he typed to her (no quotes needed). It is NOT narration or action.
+- Return ONLY items of type "char" from ${S.cast[0].name}. NO narration items, NO doc items, NO action descriptions, NO quotation marks. Each item.text is exactly the message she types: natural casual Thai chat, short, with emoji, 555, typos or stickers written as emoji when it fits her. Use 1–4 items (separate bubbles). Set pose by her mood.
+- She has her own life: sometimes replies late, sends one word, or changes the topic. She may describe a photo she sends as [รูป: …].
+- "choices": 3 short messages the protagonist could type, plain text, no quotes, no action words.
+- "location": keep ${S.startLoc} unless the player clearly says he is somewhere else.
+`:""}
 Return ONLY JSON:
 {"knowledge_check":"...","items":[{"type":"narration","text":"..."},{"type":"char","name":"${S.cast[0].name}","pose":"normal","text":"กอดอก เหลือบมอง \"...\""}],"choices":["ยิ้มบาง ๆ \"ขอบคุณนะ\""],"affection_change":{"${(S.cast[1]||S.cast[0]).name}":2},"location":"${S.startLoc}","time":"...","days_passed":0,"period":"เย็น","memory":"...","char_notes":{},"present":["${S.cast[0].name}"],"knows":{}}`;
 
@@ -659,7 +670,7 @@ const MATCH_STORY={id:"match",title:"แมตช์ปริศนา",tag:"แ
   hero:"เพศชาย (พระเอก)",namePh:"เช่น ภูมิ",traitPh:"เช่น ขี้เล่น พิมพ์เก่ง ใจอ่อน",ideaPh:"เช่น ผมเพิ่งเลิกกับแฟน / ผมโหลดแอปเพราะเพื่อนแกล้ง",
   affNote:"Only she has affection. Start cautious; she warms up slowly.",
   romanceNote:"This story has ONLY two characters: the protagonist and her. Do not introduce other named characters who speak; others may be mentioned in passing only.",
-  opening:"",saveKey:"match-save-v1",imgPrefix:""};
+  opening:"",saveKey:"match-save-v1",imgPrefix:"",chatMode:true};
 STORIES.push(MATCH_STORY);
 function matchGirl(m){return{id:m.img,name:m.name,nick:m.name,role:"แมตช์ในแอป · "+m.age,desc:"สาวปริศนาที่คุณแมตช์ด้วย",color:"#7a3b52",lead:true,start:10,look:"",age:m.age}}
 function applyMatch(){if(S.id!=="match")return;
@@ -675,7 +686,8 @@ function applyMatch(){if(S.id!=="match")return;
 ภูมิหลังลับของเธอ (ผู้เล่นไม่รู้ เผยทีละน้อยตามกฎ slow-burn ห้ามบอกตรง ๆ ช่วงแรก): ${G.hidden||"(ให้คิดขึ้นในตาแรกโดยอิงจากแนวทาง: "+m.seed+")"}
 เธอเป็นผู้ใหญ่อายุ 20 ขึ้นไป มีชีวิต งาน เพื่อน และนิสัยของตัวเอง ไม่ได้ว่างตลอด บางทีตอบช้า หายไป หรือเปลี่ยนเรื่อง
 ไม่มีตอนจบ ความสัมพันธ์เดินต่อไปเรื่อย ๆ`;
-  st.opening=`(START) First write a SHORT Thai prologue in "prologue": {"title":"...","text":"..."} of about 250–400 Thai words in 3–5 paragraphs, second person (คุณ): the protagonist's lonely week, why he installed the dating app (use the player's ideas), swiping late at night, and the moment the screen shows "แมตช์แล้ว!" with ${m.name}, ${m.age}, whose profile shows one photo and one short intriguing bio line. ALSO return "hidden_profile": a Thai paragraph (80–150 words) that secretly defines her: full name, job, where she lives, family, personality, what she wants, why she is on the app, and one big secret based on: ${m.seed}. The player never sees it. Then in items: 2–4 chat messages from ${m.name} opening the conversation in her own voice (she messages first), ending in a way that invites a reply. Location ${st.startLoc}.`;
+  st.opening=`(START) This is chat mode: do NOT write a prologue. Return "hidden_profile": a Thai paragraph (80–150 words) that secretly defines her: full name, job, where she lives, family, personality, what she wants, why she is on the app, and one big secret based on: ${m.seed}. The player never sees it. Then in items: 1–3 chat messages from ${m.name}: they just matched in the dating app late at night, and she messages first in her own voice, ending in a way that invites a reply.`;
+  st.openingOld=`(START) First write a SHORT Thai prologue in "prologue": {"title":"...","text":"..."} of about 250–400 Thai words in 3–5 paragraphs, second person (คุณ): the protagonist's lonely week, why he installed the dating app (use the player's ideas), swiping late at night, and the moment the screen shows "แมตช์แล้ว!" with ${m.name}, ${m.age}, whose profile shows one photo and one short intriguing bio line. ALSO return "hidden_profile": a Thai paragraph (80–150 words) that secretly defines her: full name, job, where she lives, family, personality, what she wants, why she is on the app, and one big secret based on: ${m.seed}. The player never sees it. Then in items: 2–4 chat messages from ${m.name} opening the conversation in her own voice (she messages first), ending in a way that invites a reply. Location ${st.startLoc}.`;
 }
 let S=STORIES[0],CAST=S.cast,LOCS=S.locs,CHAPTERS=S.chapters,LS=S.saveKey;
 // rename map for saves made before the 2026-12-20 cast change
@@ -709,7 +721,8 @@ const castBy=n=>CAST.find(c=>c.name===n||c.nick===n||(n&&n.startsWith(c.nick)));
 const locBy=id=>LOCS.find(l=>l.id===id)||LOCS[0];
 const poseBy=id=>POSES.find(p=>p.id===id)||POSES[0];
 const PH='เช่น ยื่นแก้วให้เธอ "ดื่มก่อนสิ"';
-function rich(text){const f=document.createDocumentFragment();String(text).split(/("[^"]*"|“[^”]*”)/).forEach(p=>{if(!p)return;const q=/^["“]/.test(p);f.append(el("span",q?"q":"a",p))});return f}
+const chatText=t=>{t=String(t);const q=t.match(/["“][^"”]+["”]/g);return (q?q.map(x=>x.slice(1,-1)).join(" "):t).trim()};
+function rich(text){if(S.chatMode){const f=document.createDocumentFragment();f.append(el("span","q",chatText(text)));return f}const f=document.createDocumentFragment();String(text).split(/("[^"]*"|“[^”]*”)/).forEach(p=>{if(!p)return;const q=/^["“]/.test(p);f.append(el("span",q?"q":"a",p))});return f}
 const LS_END="arranged-endings-v1";
 
 let G=null, mode="say", busy=false, ui={view:"intro"}, history=[];
@@ -917,6 +930,9 @@ function render(){
   renderTop();renderStage();renderChoices();scrollEnd();
 }
 function renderTop(){
+  const cm=!!S.chatMode;$("chat").classList.toggle("chatmode",cm);
+  $("hint").textContent=cm?"โหมดแชท · พิมพ์ข้อความส่งหาเธอได้เลย ไม่ต้องใส่เครื่องหมายคำพูด":'พิมพ์ "ในเครื่องหมายคำพูด" = พูด · ไม่มีเครื่องหมาย = การกระทำหรือเล่าเหตุการณ์';
+  $("draft").placeholder=cm?"พิมพ์ข้อความ…":$("draft").dataset.ph;
   $("storyTtl").textContent=S.title;document.title=S.title;
   $("chapLbl").textContent=`วันที่ ${G.day||1} · ช่วง${curPeriod()}`;
   $("send").disabled=busy||!!G.ended;$("draft").disabled=!!G.ended;
@@ -1050,7 +1066,11 @@ async function turn(input){
     renderTop();
     for(const it of items){
       const text=String(it.text||"").trim();if(!text)continue;
+      if(S.chatMode&&it.type!=="char")continue;
       if(it.type==="char"){
+        if(S.chatMode){const msg=chatText(text);
+          const c0=CAST[0];for(const line of msg.split(/\n+/).map(x=>x.trim()).filter(Boolean)){const ci={t:"char",name:c0.name,pose:POSES.some(p=>p.id===it.pose)?it.pose:"normal",text:line};append(ci,true);if(TTS.auto)speakItem(ci,null,true);G.stage={name:c0.name,pose:ci.pose};renderStage();await wait(Math.min(900,250+line.length*6))}
+          continue}
         const name=String(it.name||"?").slice(0,24);const pose=POSES.some(p=>p.id===it.pose)?it.pose:"normal";
         const ci={t:"char",name,pose,text};append(ci,true);if(TTS.auto)speakItem(ci,null,true);
         if(castBy(name)){G.stage={name:castBy(name).name,pose};renderStage()}
@@ -1159,7 +1179,7 @@ function reroll(){
   append({t:last.t,text:last.text},false);
   turn(last.t==="me"?{text:last.text}:{mode:last.t,text:last.text});
 }
-function toast(t){const d=el("div","nar",t);$("feed").append(d);scrollEnd();setTimeout(()=>d.remove(),2500)}
+function toast(t){const d=el("div","nar toast",t);$("feed").append(d);scrollEnd();setTimeout(()=>d.remove(),2500)}
 
 // ================= IMAGE MANAGER (owner) =================
 function promptFor(c,p){return `${STYLE}. ${c.look}. ${p.en}. Same person, same face and outfit in every image of this series.`}
