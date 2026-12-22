@@ -918,7 +918,9 @@ function send(text){stopSpeak();
 
 // ================= AI =================
 const DOC_OBJ="เอกสาร|ข้อความ|แฟ้ม|ซอง|จดหมาย|โน้ต|บันทึก|สมุด|รายงาน|สัญญา|บัญชี|ใบ|รูป|ภาพ|คลิป|วิดีโอ|มือถือ|โทรศัพท์|หน้าจอ|จอ|ไฟล์|อีเมล|เมล|แชท|ไลน์|LINE|กระดาษ|การ์ด|พินัยกรรม|หนังสือ|กล่อง|ลิ้นชัก|แท็บเล็ต|โน้ตบุ๊ก|คอม";
-const READ_RE=new RegExp("อ่าน|(?:ขึ้นมา|เปิด|ไล่|กด|พลิก|ส่อง|ตรวจ|หยิบ|ก้ม|ชำเลือง|เหลือบ)\\s*ดู(?!แล)|(?:เปิด|ดู|ตรวจดู|เช็[คก]|ไล่ดู|กดดู|แกะ|คลี่)\\s*(?:"+DOC_OBJ+")");
+const READ_VERB=/อ่าน|ดู|เปิด|ตรวจ|เช็[คก]|ไล่|ส่อง|พลิก|คลี่|แกะ|มอง|สำรวจ|เพ่ง|กวาดตา|ชำเลือง|เหลือบ/,DOC_RE=new RegExp(DOC_OBJ);
+// reading counts when an action (outside quotes) names something readable and a look/read verb, or says อ่าน
+const READ_RE={test:t=>{t=String(t).replace(/ดูแล|ดูเหมือน|ดูท่า/g," ");return /อ่าน/.test(t)||(READ_VERB.test(t)&&DOC_RE.test(t))}};
 // only the protagonist's actions count (text outside quotes), not what he says
 const actionText=t=>String(t||"").replace(/["“][^"”]*["”]/g," ");
 const SECRET_RE=/แอบ|ลับ ?ๆ|อย่างลับ|เป็นความลับ|กระซิบ|ส่งข้อความ|ส่งไลน์|ไลน์หา|ทักแชท|แชทหา|ส่งแชท|โทรหา|โทรศัพท์หา|อีเมล|ไม่ให้(ใคร|ใคร ๆ|คนอื่น|เธอ|เขา).{0,10}รู้|ซ่อน|ลอบ/;
@@ -959,7 +961,7 @@ KNOWS (สิ่งที่แต่ละคนรู้ คนที่ไม
 ${transcript()||"(ว่าง)"}
 
 === PLAYER INPUT ===
-${!input&&G.log.some(x=>x.t==="pro")?"THE PROLOGUE IS ALREADY WRITTEN (below). Do NOT return a \"prologue\" field. Treat it as canon and write ONLY the opening scene items that follow it.\nPROLOGUE: "+G.log.find(x=>x.t==="pro").text+"\n\n":""}${input?(SECRET_RE.test(input.text)?"[ลับ: คนอื่นในฉากไม่เห็นและไม่รู้ ยกเว้นคนที่ตัวเอกติดต่อด้วย] ":"")+(input.mode?`${input.mode.toUpperCase()}: `:"")+input.text:S.opening}
+${!input&&G.log.some(x=>x.t==="pro")?"THE PROLOGUE IS ALREADY WRITTEN (below). Do NOT return a \"prologue\" field. Treat it as canon and write ONLY the opening scene items that follow it.\nPROLOGUE: "+G.log.find(x=>x.t==="pro").text+"\n\n":""}${input&&READ_RE.test(actionText(input.text))?"[ผู้เล่นเปิดอ่าน/ดูสิ่งของ: ตานี้ต้องมี item {\"type\":\"doc\"} แสดงเนื้อหาที่เห็นจริงพร้อม สรุป:] ":""}${input?(SECRET_RE.test(input.text)?"[ลับ: คนอื่นในฉากไม่เห็นและไม่รู้ ยกเว้นคนที่ตัวเอกติดต่อด้วย] ":"")+(input.mode?`${input.mode.toUpperCase()}: `:"")+input.text:S.opening}
 
 Return only the JSON.`;
 }
