@@ -137,6 +137,7 @@ header.bar{background:var(--wine);color:#fff;display:flex;align-items:center;gap
 .err button{color:var(--red);font-weight:600;text-decoration:underline;min-height:32px}
 .pro{background:var(--card);border-radius:20px;padding:20px 18px;margin:6px 0 12px;border-top:4px solid var(--red)}
 .pro small{color:var(--red);font:600 14px Mitr,sans-serif}
+.recap{border-top-color:#c9a227}.recap small{color:#a8841c}
 .pro h3{font-size:24px;margin:4px 0 12px}
 .pro p{margin:0 0 12px;white-space:pre-wrap;font-size:16px;line-height:1.75}
 .spk{border:0;background:color-mix(in srgb,currentColor 12%,transparent);color:inherit;border-radius:999px;width:34px;height:34px;font-size:16px;line-height:34px;padding:0;margin:6px 0 0 6px;cursor:pointer;vertical-align:middle;font-style:normal}
@@ -935,6 +936,7 @@ function itemNode(it){
   if(it.t==="delta")return el("div","delta",it.text);
   if(it.t==="scn"){const n=el("i");n.hidden=true;return n}
   if(it.t==="end")return endingNode(it);
+  if(it.t==="recap"){const d=el("div","pro recap");d.append(el("small",null,"ความเดิมสัปดาห์ที่ "+it.week),el("h3",null,it.title||"ความเดิมตอนที่แล้ว"));String(it.text).split(/\n+/).filter(x=>x.trim()).forEach(x=>d.append(el("p",null,x.trim())));if(canSpeak)d.append(spkButton(it));return d}
   if(it.t==="pro"){const d=el("div","pro");d.append(el("small",null,"บทนำ"),el("h3",null,it.title||"ก่อนคืนดูตัว"));String(it.text).split(/\n\s*\n|\n/).filter(x=>x.trim()).forEach(x=>d.append(el("p",null,x.trim())));if(canSpeak)d.append(spkButton(it,"🔊 ฟังบทนำ"));return d}
   if(it.t==="char"){
     const m=el("div","msg");const c=castBy(it.name);
@@ -998,8 +1000,8 @@ const READ_RE={test:t=>{t=String(t).replace(/ดูแล|ดูเหมือ�
 // only the protagonist's actions count (text outside quotes), not what he says
 const actionText=t=>String(t||"").replace(/["“][^"”]*["”]/g," ");
 const SECRET_RE=/แอบ|ลับ ?ๆ|อย่างลับ|เป็นความลับ|กระซิบ|ส่งข้อความ|ส่งไลน์|ไลน์หา|ทักแชท|แชทหา|ส่งแชท|โทรหา|โทรศัพท์หา|อีเมล|ไม่ให้(ใคร|ใคร ๆ|คนอื่น|เธอ|เขา).{0,10}รู้|ซ่อน|ลอบ/;
-function transcript(){
-  return G.log.filter(x=>!["delta","end"].includes(x.t)).slice(-40).map(x=>{
+function transcript(list){
+  return (list||G.log.filter(x=>!["delta","end","recap"].includes(x.t)).slice(-40)).map(x=>{
     if(x.t==="nar")return "[บรรยาย] "+x.text;
     if(x.t==="doc")return "[เอกสาร: "+(x.title||"")+"] "+x.text;
     if(x.t==="chap")return "--- "+x.text+" ---";
@@ -1009,8 +1011,38 @@ function transcript(){
     if(x.t==="say")return G.p.name+" (พูด): "+x.text;
     if(x.t==="do")return G.p.name+" (ทำ): "+x.text;
     if(x.t==="plot")return "[ผู้เล่นกำหนดเหตุการณ์] "+x.text;
+    if(x.t==="chap")return "--- "+x.text+" ---";
     return "";
   }).join("\n");
+}
+// weekly "previously on" card: when the story enters day 8, 15, 22… summarize the week that just ended
+let recapBusy=false;
+async function maybeRecap(){
+  const wk=Math.floor(((G.day||1)-1)/7);G.recaps=G.recaps||{};
+  if(wk<1||G.recaps[wk]||recapBusy||S.chatMode)return;
+  recapBusy=true;const g0=G;
+  try{
+    const from=7*(wk-1)+1,to=7*wk;
+    const facts=(G.facts||[]).filter(f=>{const d=+(f.match(/^วันที่ (\d+)/)||[])[1];return d>=from&&d<=to});
+    let i0=G.log.findIndex(x=>x.t==="chap"&&x.text==="วันที่ "+from);if(i0<0)i0=0;
+    let i1=G.log.findIndex(x=>x.t==="chap"&&+(String(x.text).match(/\d+/)||[])[0]>to);if(i1<0)i1=G.log.length;
+    const lines=transcript(G.log.slice(i0,i1).filter(x=>!["delta","end","recap","scn"].includes(x.t))).split("\n").filter(Boolean);
+    const tx=lines.length>160?lines.slice(0,40).concat(["…"],lines.slice(-120)).join("\n"):lines.join("\n");
+    const prev=G.recaps[wk-1]?.text||(wk===1?G.memory:"")||"";
+    const prompt=`You write the Thai "ความเดิมตอนที่แล้ว" (previously on…) recap for week ${wk} (story days ${from}–${to}) of an interactive Thai novel "${S.title}". The protagonist is ${G.p.name} (the player, call him "คุณ" or by name).
+Write like a TV-drama narrator: 90–160 Thai words, 2–4 short paragraphs, dramatic but clear, in time order: the key events, relationship changes, promises, secrets revealed, and end with the open question/tension going into week ${wk+1}.
+STRICT: only events that really happened in the material below. Do not invent anything. Do not reveal hidden secrets the protagonist has not learned. Women's lines use ค่ะ/คะ.
+${prev?"Previous week recap (context only, do not repeat): "+prev+"\n":""}Important facts this week:\n${facts.join("\n")||"(none)"}
+Story text this week:\n${tx||"(not available)"}
+Return ONLY JSON: {"title":"short catchy Thai title for this week","recap":"..."}`;
+    const r=await gemini(prompt);
+    if(G!==g0||!r||typeof r.recap!=="string"||!r.recap.trim())return;
+    const it={t:"recap",week:wk,title:String(r.title||"").slice(0,60),text:r.recap.trim().slice(0,1500)};
+    G.recaps[wk]={title:it.title,text:it.text};
+    let at=-1;G.log.forEach((x,i)=>{if(x.t==="chap"&&x.text==="วันที่ "+(to+1))at=i});
+    if(at<0)G.log.forEach((x,i)=>{if(x.t==="chap")at=i});
+    G.log.splice(at+1,0,it);G.updated=Date.now();save();render();
+  }catch(e){}finally{recapBusy=false}
 }
 function buildPrompt(input){
   const p=G.p;
@@ -1026,7 +1058,7 @@ ${p.idea?"ไอเดียเรื่องจากผู้เล่น (�
 === CURRENT STATE ===
 วันที่ ${G.day||1} ของเรื่อง · ช่วง${curPeriod()} · ตาที่ ${G.turn+1} · สถานที่: ${G.place||locBy(G.loc).th} · เวลา: ${G.time}
 ค่าความสัมพันธ์: ${Object.entries(G.aff).map(([k,v])=>k+" "+v).join(", ")}
-STORY LOG (เรื่องที่เกิดขึ้นแล้วทั้งหมด เรียงตามเวลา): ${G.memory?"\n"+G.memory:""}${(G.facts||[]).length?"\n"+G.facts.join("\n"):""}${!G.memory&&!(G.facts||[]).length?"(เพิ่งเริ่มเรื่อง)":""}
+STORY LOG (เรื่องที่เกิดขึ้นแล้วทั้งหมด เรียงตามเวลา): ${Object.entries(G.recaps||{}).map(([w,x])=>"\n[สรุปสัปดาห์ที่ "+w+"] "+x.text).join("")}${G.memory?"\n"+G.memory:""}${(G.facts||[]).length?"\n"+G.facts.join("\n"):""}${!G.memory&&!(G.facts||[]).length?"(เพิ่งเริ่มเรื่อง)":""}
 บันทึกตัวละคร: ${Object.entries(G.notes||{}).map(([k,v])=>k+": "+v).join(" | ")||"(ยังไม่มี)"}
 คนที่อยู่ในฉากตอนนี้: ${(G.present||[]).join(", ")||"(ไม่ระบุ)"}
 KNOWS (สิ่งที่แต่ละคนรู้ คนที่ไม่อยู่ในรายการรู้แค่เรื่องทั่วไป): ${Object.entries(G.knows||{}).map(([k,v])=>k+": "+v).join(" | ")||"(ยังไม่มี)"}
@@ -1122,6 +1154,7 @@ async function turn(input){
     G.turn++;G.updated=Date.now();
     if(G.log.length>260)G.log=G.log.slice(-260);
     save();
+    maybeRecap();
   }catch(e){
     untype();
     const msg=e?.msg||"AI ตอบไม่สำเร็จ";
@@ -1142,7 +1175,7 @@ function relSheet(b){
   b.append(el("h3",null,"ความสัมพันธ์"));
   const r=el("div","rel");
   CAST.forEach(c=>{const row=el("div");row.tabIndex=0;row.setAttribute("role","button");row.onclick=()=>sheet(x=>charSheet(x,c));const a=el("div","av");a.append(portrait(c,"normal"));row.append(a);const t=el("div");t.append(el("b",null,c.name+(c.id==="ya"?" (ความไว้ใจ)":"")));const tr=el("div","track");const i=el("i");i.style.width=(G.aff[c.name]||0)+"%";tr.append(i);t.append(tr);row.append(t,el("span",null,String(G.aff[c.name]||0)));r.append(row)});
-  b.append(el("p","role","แตะที่ตัวละครเพื่อดูโปรไฟล์"),r,el("h3",null,"เรื่องที่ผ่านมา"),el("p","mem",[G.memory,...(G.facts||[])].filter(Boolean).join("\n")||"ยังไม่มี"));
+  b.append(el("p","role","แตะที่ตัวละครเพื่อดูโปรไฟล์"),r,el("h3",null,"เรื่องที่ผ่านมา"),el("p","mem",[...Object.entries(G.recaps||{}).map(([w,x])=>"📺 สัปดาห์ที่ "+w+(x.title?" · "+x.title:"")+"\n"+x.text+"\n"),G.memory,...(G.facts||[])].filter(Boolean).join("\n")||"ยังไม่มี"));
 }
 $("heart").onclick=()=>sheet(relSheet);
 $("more").onclick=()=>sheet(b=>{
